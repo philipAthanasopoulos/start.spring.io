@@ -1,115 +1,136 @@
 [
   {
-    "type": "text",
+    "type": "Text",
     "values": [
       {
+        "label": "String",
         "value": "java.lang.String",
-        "label": "string"
+        "hint": "Any text, like a name or an email address"
       },
       {
+        "label": "Character",
         "value": "java.lang.Character",
-        "label": "char"
+        "hint": "A single character, like A"
       }
     ]
   },
   {
-    "type": "numbers",
+    "type": "Numbers",
     "values": [
       {
-        "value": "java.lang.Byte",
-        "label": "byte"
-      },
-      {
-        "value": "java.lang.Short",
-        "label": "short"
-      },
-      {
+        "label": "Integer",
         "value": "java.lang.Integer",
-        "label": "int"
+        "hint": "Whole numbers up to about 2 billion"
       },
       {
+        "label": "Long",
         "value": "java.lang.Long",
-        "label": "long"
+        "hint": "Very large whole numbers, often used for ids"
       },
       {
-        "value": "java.lang.Float",
-        "label": "float"
-      },
-      {
+        "label": "Double",
         "value": "java.lang.Double",
-        "label": "double"
+        "hint": "Decimal numbers, where tiny rounding is fine"
       },
       {
-        "value": "java.math.BigInteger",
-        "label": "BigInteger"
-      },
-      {
+        "label": "BigDecimal",
         "value": "java.math.BigDecimal",
-        "label": "BigDecimal"
+        "hint": "Exact decimal numbers, best for money"
+      },
+      {
+        "label": "Float",
+        "value": "java.lang.Float",
+        "hint": "Decimal numbers, less precise than Double"
+      },
+      {
+        "label": "Short",
+        "value": "java.lang.Short",
+        "hint": "Whole numbers up to 32,767"
+      },
+      {
+        "label": "Byte",
+        "value": "java.lang.Byte",
+        "hint": "Whole numbers up to 127"
+      },
+      {
+        "label": "BigInteger",
+        "value": "java.math.BigInteger",
+        "hint": "Whole numbers of any size"
       }
     ]
   },
   {
-    "type": "boolean",
+    "type": "Yes or no",
     "values": [
       {
+        "label": "Boolean",
         "value": "java.lang.Boolean",
-        "label": "boolean"
+        "hint": "True or false"
       }
     ]
   },
   {
-    "type": "dates",
+    "type": "Dates",
     "values": [
       {
-        "value": "java.util.Date",
-        "label": "Date (legacy)"
-      },
-      {
+        "label": "LocalDate",
         "value": "java.time.LocalDate",
-        "label": "LocalDate"
+        "hint": "A day, like 2026-03-14"
       },
       {
+        "label": "LocalTime",
         "value": "java.time.LocalTime",
-        "label": "LocalTime"
+        "hint": "A time of day, like 09:30"
       },
       {
+        "label": "LocalDateTime",
         "value": "java.time.LocalDateTime",
-        "label": "LocalDateTime"
+        "hint": "A day and time, without a time zone"
       },
       {
+        "label": "ZonedDateTime",
         "value": "java.time.ZonedDateTime",
-        "label": "ZonedDateTime"
+        "hint": "A day and time in a time zone"
       },
       {
+        "label": "Instant",
         "value": "java.time.Instant",
-        "label": "Instant"
+        "hint": "An exact moment, the same everywhere"
+      },
+      {
+        "label": "Date",
+        "value": "java.util.Date",
+        "hint": "The old date type. Prefer LocalDate or Instant"
       }
     ]
   },
   {
-    "type": "identifiers",
+    "type": "Unique ids",
     "values": [
       {
+        "label": "UUID",
         "value": "java.util.UUID",
-        "label": "UUID"
+        "hint": "A long random id that never repeats"
       }
     ]
   },
   {
-    "type": "files",
+    "type": "Links and files",
     "values": [
       {
-        "value": "java.io.File",
-        "label": "File"
-      },
-      {
+        "label": "URL",
         "value": "java.net.URL",
-        "label": "URL"
+        "hint": "A web address, like https://bootcrane.dev"
       },
       {
+        "label": "URI",
         "value": "java.net.URI",
-        "label": "URI"
+        "hint": "An address of any kind, not only for the web"
+      },
+      {
+        "label": "File",
+        "value": "java.io.File",
+        "hint": "The path of a file on the server"
       }
     ]
   }

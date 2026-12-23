@@ -1,63 +1,79 @@
 import get from 'lodash/get'
 import React, { useContext } from 'react'
-import { CSSTransition, TransitionGroup } from 'react-transition-group'
+import { Transition, TransitionGroup } from 'react-transition-group'
+import { BiX } from 'react-icons/bi'
 
 import { AppContext } from '../../reducer/App'
-import { IconRemove } from '../icons'
 import { InitializrContext } from '../../reducer/Initializr'
+import { isStill } from '../../utils/Rows'
+
+const duration = 200
+
+// Opens or closes sideways, so the ones behind it follow along.
+const slide = direction => chip =>
+  chip.animate(
+    [
+      { width: 0, marginRight: '-8px', paddingLeft: 0, opacity: 0 },
+      { width: `${chip.offsetWidth}px`, marginRight: 0, opacity: 1 },
+    ],
+    {
+      duration: isStill() ? 0 : duration,
+      direction,
+      easing: 'ease-out',
+      fill: direction === 'reverse' ? 'forwards' : 'none',
+    }
+  )
 
 function List() {
   const { values, dispatch } = useContext(InitializrContext)
   const { dependencies } = useContext(AppContext)
-  const list = get(values, 'dependencies', []).map(dep => {
-    return dependencies.list.find(item => item.id === dep)
-  })
+  // The list can hold one twice, or one the server no longer offers.
+  const list = [...new Set(get(values, 'dependencies', []))]
+    .map(id => dependencies.list.find(item => item.id === id))
+    .filter(Boolean)
   return (
-    <TransitionGroup component='ul' className='dependencies-list'>
-      {list.map(item => {
-        return (
-          <CSSTransition timeout={300} classNames='fade' key={`f${item.id}`}>
-            <li key={`d0${item.id}`}>
-              <div
-                className={`dependency-item ${!item.valid ? 'disabled' : ''}`}
-                key={`d1${item.id}`}
+    <>
+      <TransitionGroup component='ul'>
+        {list.map(({ id, name, description, valid }) => (
+          <Transition
+            key={id}
+            timeout={duration}
+            onEnter={slide('normal')}
+            onExit={slide('reverse')}
+          >
+            <li
+              className={`dependency ${valid ? '' : 'is-invalid'}`}
+              title={description}
+            >
+              {name}
+              <button
+                type='button'
+                className='icon-button'
+                title='Remove dependency'
+                aria-label={`Remove ${name}`}
+                onClick={() => {
+                  dispatch({ type: 'REMOVE_DEPENDENCY', payload: { id } })
+                  // Otherwise the saved database would add its driver again.
+                  if (id === get(values, 'database')) {
+                    dispatch({ type: 'UPDATE', payload: { database: '' } })
+                    localStorage.removeItem('database')
+                  }
+                }}
               >
-                <strong key={`d2${item.id}`}>
-                  {item.name}{' '}
-                  <span className='group'>{get(item, 'group')}</span>
-                </strong>
-                {item.valid && (
-                  <span key={`d4${item.id}`} className='description'>
-                    {item.description}
-                  </span>
-                )}
-                <a
-                  href='/'
-                  onClick={event => {
-                    event.preventDefault()
-                    dispatch({
-                      type: 'REMOVE_DEPENDENCY',
-                      payload: { id: item.id },
-                    })
-                  }}
-                  key={item.id}
-                  className='icon'
-                >
-                  <span className='a-content' tabIndex='-1'>
-                    <IconRemove />
-                  </span>
-                </a>
-                {!item.valid && (
-                  <span className='invalid' key={`warning${item.id}`}>
-                    {item.message}
-                  </span>
-                )}
-              </div>
+                <BiX />
+              </button>
             </li>
-          </CSSTransition>
-        )
-      })}
-    </TransitionGroup>
+          </Transition>
+        ))}
+      </TransitionGroup>
+      {list
+        .filter(({ valid }) => !valid)
+        .map(({ id, name, message }) => (
+          <p key={id} className='dependency-warning'>
+            {name} is left out. {message}
+          </p>
+        ))}
+    </>
   )
 }
 

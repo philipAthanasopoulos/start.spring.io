@@ -1,5 +1,7 @@
 import React from 'react'
-import { BsGithub, BsLinkedin, BsTwitterX } from 'react-icons/bs'
+import { BsGithub, BsLinkedin } from 'react-icons/bs'
+
+import ThemeButton from './ThemeButton'
 
 function Media() {
   const size = 24
@@ -15,6 +17,7 @@ function Media() {
       >
         <BsLinkedin size={size} />
       </a>
+      <ThemeButton />
     </div>
   )
 }

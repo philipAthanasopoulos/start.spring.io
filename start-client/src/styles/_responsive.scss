@@ -60,14 +60,6 @@
   }
 }
 
-@media (max-width: 1200px) {
-  .dependency-header {
-    .button span span .desktop-only {
-      display: none;
-    }
-  }
-}
-
 @media (min-width: 320px) and (max-width: 1000px) {
   .placeholder-button-dep {
     width: 87.45px;
@@ -94,50 +86,9 @@
   #side-right {
     display: none;
   }
-  .control-inline input {
-    max-width: none;
-  }
   .control-placeholder .placeholder-input {
     max-width: none;
   }
-  #main {
-    padding: 0 12px;
-  }
-  .actions,
-  .explorer-actions {
-    left: 0;
-    right: 0;
-    padding-left: 0;
-    padding-right: 0;
-    .actions-container {
-      padding: 8px 0;
-      height: 44px;
-    }
-    .button > span > span {
-      padding: 0.7rem 0.6rem 0.6rem;
-    }
-    .button {
-      font-size: 14px;
-    }
-  }
-
-  .explorer-actions {
-    padding: 8px 0;
-    height: 44px;
-  }
-
-  a.button,
-  button.button {
-    margin-right: 6px;
-    font-size: 14px;
-    &:last-child {
-      margin-right: 0;
-    }
-    > span > span {
-      padding: 0.7rem 0.6rem 0.6rem;
-    }
-  }
-
   .popup-share .popop-share-container {
     width: auto;
   }
@@ -256,9 +207,6 @@
     margin: 0 -5px;
     height: 33px;
   }
-  ul.dependencies-list li a {
-    opacity: 1;
-  }
 
   #header {
     h2 {
@@ -278,16 +226,12 @@
   hr.divider {
     display: none;
   }
-  .control-inline,
   .control-placeholder {
     display: block;
-    label,
     .placeholder-label {
       flex: none;
       text-align: left;
     }
-    input,
-    .group-radio,
     .placeholder-input {
       margin-left: 0;
     }

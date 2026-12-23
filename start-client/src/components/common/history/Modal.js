@@ -58,7 +58,7 @@ function HistoryItem({ time, value, onClose }) {
     <li>
       <a
         className='item'
-        href={`/#${value}`}
+        href={`/#/app?${value}`}
         onClick={() => {
           onClose()
         }}

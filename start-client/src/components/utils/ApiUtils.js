@@ -298,10 +298,16 @@ export const getProject = function getProject(url, values, config) {
     if (paramsDependencies) {
       paramsDependencies = `&dependencies=${paramsDependencies}`
     }
-    //add domain class descriptions
-    let domainClassDescriptions = get(values, 'domainClassDescriptions', [])
+    // add domain class descriptions, the API refuses blank rows
+    const domainClassDescriptions = get(values, 'domainClassDescriptions', [])
+      .filter(
+        ({ className, fields }) =>
+          className ||
+          fields.some(({ fieldName }) => fieldName && fieldName !== 'id')
+      )
       .map((domainClass, index) => {
         const fields = domainClass.fields
+          .filter(({ fieldName }) => fieldName)
           .map(
             (field, fieldIndex) =>
               `domainClassDescriptions%5B${index}%5D.fields%5B${fieldIndex}%5D.fieldName=${
@@ -315,41 +321,55 @@ export const getProject = function getProject(url, values, config) {
               }`
           )
           .join('&')
-        if (domainClass.generateRestController === undefined) domainClass.generateRestController = false;
-        if (domainClass.generateFrontendController === undefined) domainClass.generateFrontendController = false;
-        if (domainClass.useLombok === undefined) domainClass.useLombok = false;
-        const generateRestController = `&domainClassDescriptions%5B${index}%5D.generateRestController=` + domainClass.generateRestController
-        const generateFrontendController = `&domainClassDescriptions%5B${index}%5D.generateFrontendController=` + domainClass.generateFrontendController
-        const useLombok = `&domainClassDescriptions%5B${index}%5D.useLombok=` + domainClass.useLombok
+        if (domainClass.generateRestController === undefined)
+          domainClass.generateRestController = false
+        if (domainClass.generateFrontendController === undefined)
+          domainClass.generateFrontendController = false
+        if (domainClass.useLombok === undefined) domainClass.useLombok = false
+        const generateRestController = `&domainClassDescriptions%5B${index}%5D.generateRestController=${domainClass.generateRestController}`
+        const generateFrontendController = `&domainClassDescriptions%5B${index}%5D.generateFrontendController=${domainClass.generateFrontendController}`
+        const useLombok = `&domainClassDescriptions%5B${index}%5D.useLombok=${domainClass.useLombok}`
         return `domainClassDescriptions%5B${index}%5D.className=${domainClass.className}&${fields}&${generateRestController}${generateFrontendController}${useLombok}`
       })
       .join('&')
 
-    //add associations
-    let associationDescriptions = get(values, 'associationDescriptions', [])
+    // add associations, the API can't handle unfinished ones
+    const classNames = get(values, 'domainClassDescriptions', []).map(
+      ({ className }) => className
+    )
+    const associationDescriptions = get(values, 'associationDescriptions', [])
+      .filter(
+        ({ firstClassName, assotiationType, secondClassName }) =>
+          firstClassName &&
+          secondClassName &&
+          assotiationType &&
+          classNames.includes(firstClassName) &&
+          classNames.includes(secondClassName)
+      )
       .map((association, index) => {
         return `associationDescriptions%5B${index}%5D.firstClassName=${association.firstClassName}&associationDescriptions%5B${index}%5D.assotiationType=${association.assotiationType}&associationDescriptions%5B${index}%5D.secondClassName=${association.secondClassName}`
       })
       .join('&')
 
-    fetch(
-      `${process.env.REACT_APP_API_URL}/starter.zip?${params}${paramsDependencies}&${domainClassDescriptions}&${associationDescriptions}`,
-      {
-        method: 'GET',
-      }
-    ).then(
-      response => {
+    // In the body, because addresses over 8 KB are refused. About ten entities
+    // are enough for that.
+    fetch(`${process.env.REACT_APP_API_URL}/starter.zip`, {
+      method: 'POST',
+      body: new URLSearchParams(
+        `${params}${paramsDependencies}&${domainClassDescriptions}&${associationDescriptions}`
+      ),
+    }).then(
+      async response => {
         if (response.status === 200) {
           resolve(response.blob())
           return
         }
-        try {
-          response.json().then(res => {
-            reject(res?.message || '')
-          })
-        } catch (e) {
-          reject()
-        }
+        // Not every error comes with a message, or as JSON.
+        const error = await response.json().catch(() => null)
+        reject(
+          get(error, 'message') ||
+            'The server could not generate this project. Check that every entity has a name and an id.'
+        )
       },
       () => {
         reject()

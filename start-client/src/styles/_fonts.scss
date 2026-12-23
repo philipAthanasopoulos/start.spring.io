@@ -4,8 +4,8 @@
       format('embedded-opentype'),
     url('../fonts/metropolis-regular-webfont.woff2') format('woff2'),
     url('../fonts/metropolis-regular-webfont.woff') format('woff');
-  font-style: 400;
-  font-weight: normal;
+  font-weight: 400;
+  font-style: normal;
 }
 @font-face {
   font-family: 'Metropolis';
@@ -13,8 +13,8 @@
       format('embedded-opentype'),
     url('../fonts/metropolis-medium-webfont.woff2') format('woff2'),
     url('../fonts/metropolis-medium-webfont.woff') format('woff');
-  font-style: 400;
-  font-weight: normal;
+  font-weight: 500;
+  font-style: normal;
 }
 @font-face {
   font-family: 'Metropolis';

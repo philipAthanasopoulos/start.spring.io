@@ -61,19 +61,12 @@
         display: flex;
         gap: 10px;
         justify-content: center;
-        height: 40px;
-        margin-left: 16px;
+        align-items: center;
+        height: 44px;
         color: rgba(0, 0, 0, 0.2);
         .placeholder-button {
           margin-right: 1rem;
           height: 36px;
-        }
-      }
-      a.button {
-        span.button-content span {
-          cursor: pointer;
-          padding: 0.55rem 1.2rem 0.4rem;
-          font-size: 13px;
         }
       }
       .placeholder-text {
@@ -484,20 +477,11 @@ pre.prism-code {
   left: 0;
   right: 0;
   text-align: center;
-  background: $light-background-seconday;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
   z-index: 400;
-  height: 50px;
+  padding: 14px 0;
   vertical-align: top;
-  .button {
-    font-size: $spring-font-size + 1;
-    vertical-align: top;
-    span {
-      padding: 0.9rem 1.5rem 0.8rem;
-    }
-    &:focus {
-      box-shadow: 0 0 0 4px darken($light-border, 6);
-    }
-  }
 }
 
 .explorer-actions {

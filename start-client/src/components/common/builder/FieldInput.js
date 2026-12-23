@@ -1,7 +1,15 @@
 import PropTypes from 'prop-types'
 import React from 'react'
 
-function FieldInput({ id, text, value, onChange, disabled, inputRef, placeholder }) {
+function FieldInput({
+  id,
+  text,
+  value,
+  onChange,
+  disabled,
+  inputRef,
+  placeholder,
+}) {
   return (
     <div className='control control-inline'>
       <label htmlFor={id}>{text}</label>
@@ -22,6 +30,7 @@ function FieldInput({ id, text, value, onChange, disabled, inputRef, placeholder
 FieldInput.defaultProps = {
   disabled: false,
   inputRef: null,
+  placeholder: '',
 }
 
 FieldInput.propTypes = {
@@ -34,6 +43,7 @@ FieldInput.propTypes = {
     PropTypes.shape({ current: PropTypes.instanceOf(Element) }),
   ]),
   disabled: PropTypes.bool,
+  placeholder: PropTypes.string,
 }
 
 export default FieldInput

@@ -342,9 +342,23 @@ describe('getShareUrl', () => {
  */
 describe('getProject', () => {
   beforeEach(() => {
+    process.env.REACT_APP_API_URL = 'http://demo'
     fetch.resetMocks()
     fetch.mockResponseOnce(JSON.stringify({}))
   })
+  afterEach(() => {
+    delete process.env.REACT_APP_API_URL
+  })
+
+  // Every project gets these dependencies on top.
+  const added = 'thymeleaf,web,lombok,jpa'
+  const expectSent = query => {
+    const [url, { method, body }] = fetch.mock.calls[0]
+    expect(url).toEqual('http://demo/starter.zip')
+    expect(method).toEqual('POST')
+    expect(decodeURIComponent(body.toString())).toEqual(query)
+  }
+
   it('should call the right service with the right parameters', () => {
     const values = {
       project: 'foo1',
@@ -366,8 +380,8 @@ describe('getProject', () => {
       { id: 'foo12' },
     ])
     expect(fetch.mock.calls.length).toEqual(1)
-    expect(fetch.mock.calls[0][0]).toEqual(
-      'http://demo/starter.zip?type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11,foo12'
+    expectSent(
+      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11,foo12,${added}`
     )
   })
 
@@ -389,8 +403,8 @@ describe('getProject', () => {
     }
     getProject('http://demo/starter.zip', values, [{ id: 'foo11' }])
     expect(fetch.mock.calls.length).toEqual(1)
-    expect(fetch.mock.calls[0][0]).toEqual(
-      'http://demo/starter.zip?type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11'
+    expectSent(
+      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11,${added}`
     )
   })
 
@@ -411,8 +425,61 @@ describe('getProject', () => {
     }
     getProject('http://demo/starter.zip', values, [])
     expect(fetch.mock.calls.length).toEqual(1)
-    expect(fetch.mock.calls[0][0]).toEqual(
-      'http://demo/starter.zip?type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5'
+    expectSent(
+      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=${added}`
     )
+  })
+
+  it('should leave out unfinished relationships', () => {
+    const link = (firstClassName, assotiationType, secondClassName) => ({
+      firstClassName,
+      assotiationType,
+      secondClassName,
+    })
+    const values = {
+      domainClassDescriptions: [
+        { className: 'Author', fields: [] },
+        { className: 'Book', fields: [] },
+      ],
+      associationDescriptions: [
+        link('', '', ''),
+        link('Author', '', 'Book'),
+        link('Author', 'ONE_TO_MANY', 'Gone'),
+        link('Author', 'ONE_TO_MANY', 'Book'),
+      ],
+    }
+    getProject('http://demo/starter.zip', values, [])
+    const sent = [...fetch.mock.calls[0][1].body].filter(([key]) =>
+      key.startsWith('associationDescriptions')
+    )
+    expect(sent).toEqual([
+      ['associationDescriptions[0].firstClassName', 'Author'],
+      ['associationDescriptions[0].assotiationType', 'ONE_TO_MANY'],
+      ['associationDescriptions[0].secondClassName', 'Book'],
+    ])
+  })
+
+  it('should leave out blank entities and fields', () => {
+    const id = { fieldName: 'id', classType: 'java.lang.Long' }
+    const blank = { fieldName: '', classType: 'java.lang.String' }
+    const values = {
+      domainClassDescriptions: [
+        { className: '', fields: [id, blank] },
+        { className: 'Book', fields: [blank, id] },
+        { className: '', fields: [id, { ...blank, fieldName: 'title' }] },
+      ],
+    }
+    getProject('http://demo/starter.zip', values, [])
+    const sent = [...fetch.mock.calls[0][1].body].filter(([key]) =>
+      /className|fieldName/.test(key)
+    )
+    expect(sent).toEqual([
+      ['domainClassDescriptions[0].className', 'Book'],
+      ['domainClassDescriptions[0].fields[0].fieldName', 'id'],
+      // Not blank, so the API says that its name is missing.
+      ['domainClassDescriptions[1].className', ''],
+      ['domainClassDescriptions[1].fields[0].fieldName', 'id'],
+      ['domainClassDescriptions[1].fields[1].fieldName', 'title'],
+    ])
   })
 })

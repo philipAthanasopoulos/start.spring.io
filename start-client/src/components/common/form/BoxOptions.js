@@ -1,46 +1,51 @@
-import React, { useContext, useState } from 'react'
-import get from 'lodash/get'
 import PropTypes from 'prop-types'
-import { InitializrContext } from '../../reducer/Initializr'
+import React from 'react'
 
-// eslint-disable-next-line react/prop-types
-function BoxOptions({ options }) {
-  const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
-  const [selected, setSelected] = useState(get(values, 'database'))
-
+// Choices with a logo. Without `onChange` they are only shown, for later.
+function BoxOptions({ options, selected, onChange, labelledBy }) {
   return (
-    <div className='box-options'>
-      {options.map((option, index) => (
-        <button
-          type='button'
-          className={`box-option ${selected === option.key ? 'selected' : ''}`}
-          id={index}
-          onClick={event => {
-            event.preventDefault()
-            dispatchInitializr({
-              type: 'SELECT_DATABASE',
-              payload: { database: option.key },
-            })
-            setSelected(option.key)
-          }}
-        >
-          {option.text}
-          {option.icon}
-        </button>
-      ))}
+    <div className='box-options' role='radiogroup' aria-labelledby={labelledBy}>
+      {options.map(({ key, text, Icon, color }) => {
+        const id = `${labelledBy}-${key}`
+        return (
+          <label key={key} htmlFor={id} className='radio box-option'>
+            <input
+              id={id}
+              type='radio'
+              name={labelledBy}
+              value={key}
+              checked={!!onChange && selected === key}
+              disabled={!onChange}
+              onChange={() => onChange(key)}
+            />
+            <span className='radio-content'>
+              <Icon size={24} color={color} />
+              {text}
+            </span>
+          </label>
+        )
+      })}
     </div>
   )
 }
 
-export default BoxOptions
+BoxOptions.defaultProps = {
+  selected: null,
+  onChange: null,
+}
 
 BoxOptions.propTypes = {
   options: PropTypes.arrayOf(
     PropTypes.shape({
       key: PropTypes.string.isRequired,
-      text: PropTypes.node,
-      icon: PropTypes.node,
-      description: PropTypes.node,
+      text: PropTypes.string.isRequired,
+      Icon: PropTypes.elementType.isRequired,
+      color: PropTypes.string,
     })
   ).isRequired,
+  selected: PropTypes.string,
+  onChange: PropTypes.func,
+  labelledBy: PropTypes.string.isRequired,
 }
+
+export default BoxOptions

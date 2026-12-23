@@ -1,25 +1,26 @@
 import PropTypes from 'prop-types'
 import React from 'react'
 
-function Control({ text, icon, children, labelFor }) {
+function Control({ text, action, children }) {
   return (
-    <div className='control'>
-      <label className='label' htmlFor={labelFor}>
-        {icon} {text}
-      </label>
-      <div className='control-element'>{children}</div>
+    <div className='page'>
+      <div className='page-title'>
+        <h2>{text}</h2>
+        {action}
+      </div>
+      {children}
     </div>
   )
 }
 
 Control.defaultProps = {
+  action: null,
   children: null,
-  labelFor: '',
 }
 
 Control.propTypes = {
+  action: PropTypes.node,
   children: PropTypes.node,
-  labelFor: PropTypes.string,
   text: PropTypes.string.isRequired,
 }
 

@@ -6,11 +6,10 @@ function getTheme() {
     window.matchMedia('(prefers-color-scheme: dark)').matches
 
   const theme = localStorage.getItem('springtheme')
-  if (!theme) {
-    return isDarkConfig ? 'dark' : 'light'
-    // return 'light'
+  if (theme === 'light' || theme === 'dark') {
+    return theme
   }
-  return 'dark'
+  return isDarkConfig ? 'dark' : 'light'
 }
 
 export default function useTheme() {

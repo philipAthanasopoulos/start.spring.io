@@ -14,19 +14,19 @@ import { toast } from 'react-toastify'
 import useHash from './utils/Hash'
 import useWindowsUtils from './utils/WindowsUtils'
 import { AppContext } from './reducer/App'
-import { Dependency, DependencyDialog } from './common/dependency'
+import { DependencyDialog } from './common/dependency'
 import { Fields } from './common/builder'
 import { InitializrContext } from './reducer/Initializr'
 import { getConfig, getInfo, getProject } from './utils/ApiUtils'
 import { Button, Form } from './common/form'
-import DatabaseForm from './common/builder/DatabaseForm'
+import InfrastructureForm from './common/builder/InfrastructureForm'
 import DomainClassForm from './common/builder/DomainClassForm'
 import AssociationDescriptionsForm from './common/builder/AssociationDescriptionsForm'
 import Actions from './common/builder/Actions'
-import Diagram from './common/UmlGraph/Diagram'
 import McpServerForm from './common/builder/McpServerForm'
 
 const Explore = lazy(() => import('./common/explore/Explore'))
+const Diagram = lazy(() => import('./common/UmlGraph/Diagram'))
 const Share = lazy(() => import('./common/share/Share'))
 const History = lazy(() => import('./common/history/History'))
 const HotKeys = lazy(() => import('./common/builder/HotKeys'))
@@ -60,7 +60,8 @@ export default function Application() {
   useHash()
 
   useEffect(() => {
-    if (windowsUtils.origin) {
+    // Coming back from the landing page must not reset what was filled in.
+    if (windowsUtils.origin && !complete) {
       // const url = `http://localhost:8000/metadata/client`
       const url = process.env.REACT_APP_METADATA_URL
       getInfo(url).then(jsonConfig => {
@@ -69,7 +70,7 @@ export default function Application() {
         dispatch({ type: 'COMPLETE', payload: response })
       })
     }
-  }, [dispatch, dispatchInitializr, windowsUtils.origin])
+  }, [complete, dispatch, dispatchInitializr, windowsUtils.origin])
 
   const onEscape = () => {
     setBlob(null)
@@ -155,34 +156,35 @@ export default function Application() {
         {complete && (
           <Form onSubmit={onSubmit}>
             <DependencyDialog onClose={onEscape} />
-            {(activeTab === 'project' || activeTab === '') && <Fields />}
-            {activeTab === 'database' && <DatabaseForm />}
-            {activeTab === 'entities' && <DomainClassForm />}
-            {activeTab === 'relationships' && <AssociationDescriptionsForm />}
-            {activeTab === 'dependencies' && (
-              <Dependency refButton={buttonDependency} />
+            {(activeTab === 'project' || activeTab === '') && (
+              <Fields refDependencies={buttonDependency} />
             )}
-            {activeTab === 'diagram' && <Diagram />}
+            {activeTab === 'infrastructure' && <InfrastructureForm />}
+            {activeTab === 'entities' && (
+              <div className='halves'>
+                <DomainClassForm />
+                <AssociationDescriptionsForm />
+              </div>
+            )}
+            {activeTab === 'diagram' && (
+              <Suspense fallback=''>
+                <Diagram />
+              </Suspense>
+            )}
             {activeTab === 'mcp' && <McpServerForm />}
           </Form>
         )}
         <Actions>
-          {generating ? (
-            <span className='placeholder-button placeholder-button-submit placeholder-button-special'>
-              Generating...
-            </span>
-          ) : (
-            <Button
-              id='generate-project'
-              variant='primary'
-              onClick={onSubmit}
-              hotkey={`${windowsUtils.symb} + ⏎`}
-              refButton={buttonSubmit}
-              disabled={generating}
-            >
-              Generate
-            </Button>
-          )}
+          <Button
+            id='generate-project'
+            variant='primary'
+            onClick={onSubmit}
+            hotkey={`${windowsUtils.symb} + ⏎`}
+            refButton={buttonSubmit}
+            disabled={generating}
+          >
+            {generating ? 'Generating...' : 'Generate'}
+          </Button>
           <Button
             id='explore-project'
             onClick={onExplore}

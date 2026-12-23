@@ -1,99 +1,47 @@
 import PropTypes from 'prop-types'
 import React from 'react'
 
-function RadioInput({ handler, value, disabled, error, checked, text, icon }) {
-  const onClick = event => {
-    event.preventDefault()
-    handler(value)
-  }
-  if (disabled || error) {
-    return (
-      <span
-        className={`radio disabled ${checked ? 'checked' : ''} ${
-          error ? 'err' : ''
-        }`}
-      >
-        <span className='caret' tabIndex='-1' />
-        <span className='radio-content' tabIndex='-1'>
-          {text}
-        </span>
-      </span>
-    )
-  }
+function Radio({ onChange, options, error, selected, disabled, labelledBy }) {
   return (
-    <a
-      href='/'
-      className={`radio ${checked ? 'checked' : ''}`}
-      onClick={onClick}
-    >
-      <div className='caret' tabIndex='-1' />
-      <div className='radio-content' tabIndex='-1'>
-        <span>{text}</span>
-        <span>{icon}</span>
-      </div>
-    </a>
+    <div className='group-radio' role='radiogroup' aria-labelledby={labelledBy}>
+      {options.map(({ key, text, disabled: isLater }) => {
+        // '4.2.2 (SNAPSHOT)' reads as '4.2.2 snapshot'.
+        const [, name, note] = text.match(/^(.*?)(?: \((.+)\))?$/)
+        const id = `${labelledBy}-${key}`
+        return (
+          <label key={key} htmlFor={id} className='radio'>
+            <input
+              id={id}
+              type='radio'
+              name={labelledBy}
+              value={key}
+              checked={!error && selected === key}
+              disabled={disabled || isLater}
+              onChange={() => onChange(key)}
+            />
+            <span className='radio-content'>
+              {name}
+              {note && <small>{note.toLowerCase()}</small>}
+            </span>
+          </label>
+        )
+      })}
+      {error && (
+        <span className='radio err'>
+          <span className='radio-content'>{error}</span>
+        </span>
+      )}
+    </div>
   )
-}
-
-RadioInput.defaultProps = {
-  disabled: false,
-  error: false,
-}
-
-RadioInput.propTypes = {
-  checked: PropTypes.bool.isRequired,
-  text: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  handler: PropTypes.func.isRequired,
-  disabled: PropTypes.bool,
-  error: PropTypes.bool,
-  // eslint-disable-next-line react/require-default-props
-  icon: PropTypes.string,
-}
-
-function Radio({ onChange, options, error, selected, disabled }) {
-  const onChangeHandler = value => {
-    if (onChange) {
-      onChange(value)
-    }
-  }
-  const allOptions = options.map(option => {
-    return (
-      <RadioInput
-        key={option.key}
-        checked={!error && selected === option.key}
-        text={option.text}
-        value={option.key}
-        icon={option.icon}
-        disabled={disabled}
-        handler={onChangeHandler}
-      />
-    )
-  })
-  if (error) {
-    allOptions.push(
-      <RadioInput
-        key={allOptions.length + 1}
-        checked
-        text={error}
-        value={error}
-        disabled={disabled}
-        handler={onChangeHandler}
-        error
-      />
-    )
-  }
-  return <div className='group-radio'>{allOptions}</div>
 }
 
 Radio.defaultProps = {
   selected: '',
   error: null,
-  onChange: null,
+  onChange: () => {},
   disabled: false,
-  options: {
-    error: '',
-  },
+  labelledBy: undefined,
+  options: [],
 }
 
 Radio.propTypes = {
@@ -103,10 +51,12 @@ Radio.propTypes = {
     PropTypes.shape({
       key: PropTypes.string.isRequired,
       text: PropTypes.string.isRequired,
+      disabled: PropTypes.bool,
     })
   ),
   onChange: PropTypes.func,
   disabled: PropTypes.bool,
+  labelledBy: PropTypes.string,
 }
 
 export default Radio

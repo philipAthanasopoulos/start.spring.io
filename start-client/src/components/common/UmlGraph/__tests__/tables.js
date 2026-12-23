@@ -1,0 +1,118 @@
+import kinds from '../kinds'
+import toTables, { columnTypes } from '../tables'
+import typeOptions from '../../builder/typeOptions.json'
+
+const entity = (name, ...fields) => ({
+  name,
+  fields: [['id', 'Long'], ...fields],
+})
+
+const draw = (names, ...links) =>
+  toTables(
+    names.map(name => entity(name)),
+    links.map(([from, kind, to]) => ({
+      from: names.indexOf(from),
+      to: names.indexOf(to),
+      kind: kinds[kind],
+    }))
+  )
+
+const write = ({ name, columns }) =>
+  `${name} (${columns.map(column => column.name).join(', ')})`
+
+// The names here are the ones Hibernate gives in a generated project.
+describe('toTables', () => {
+  it('should name tables and columns like the generated project', () => {
+    const { tables } = toTables(
+      [
+        entity('Book', ['publishedOn', 'LocalDate'], ['price', 'BigDecimal']),
+        entity('OrderItem', ['fUUID', 'UUID'], ['fBigDecimal', 'BigDecimal']),
+      ],
+      []
+    )
+    expect(tables).toEqual([
+      {
+        name: 'books',
+        columns: [
+          { name: 'id', type: 'bigint', key: 'PK' },
+          { name: 'published_on', type: 'date', key: '' },
+          { name: 'price', type: 'numeric', key: '' },
+        ],
+      },
+      {
+        name: 'orderitems',
+        columns: [
+          { name: 'id', type: 'bigint', key: 'PK' },
+          { name: 'fuuid', type: 'uuid', key: '' },
+          { name: 'f_big_decimal', type: 'numeric', key: '' },
+        ],
+      },
+    ])
+  })
+
+  it('should put the foreign key where the generated project has it', () => {
+    const { tables, links } = draw(
+      ['Person', 'Box', 'Bus', 'Day', 'Category', 'Dish'],
+      ['Person', 'ONE_TO_ONE', 'Box'],
+      ['Bus', 'MANY_TO_ONE', 'Day'],
+      ['Category', 'ONE_TO_MANY', 'Category'],
+      ['Category', 'ONE_TO_MANY', 'Dish']
+    )
+    expect(tables.map(write)).toEqual([
+      'persons (id, box_id)',
+      'boxes (id)',
+      'buses (id, day_id)',
+      'days (id)',
+      'categories (id, category_id)',
+      'dishes (id, category_id)',
+    ])
+    expect(tables[0].columns[1]).toEqual({
+      name: 'box_id',
+      type: 'bigint',
+      key: 'FK',
+    })
+    expect(links.map(({ ends }) => ends)).toEqual([
+      ['maybe', 'maybe'],
+      ['many', 'maybe'],
+      ['maybe', 'many'],
+      ['maybe', 'many'],
+    ])
+  })
+
+  it('should give many to many a table of its own', () => {
+    const { tables, links } = draw(
+      ['OrderItem', 'Dish'],
+      ['OrderItem', 'MANY_TO_MANY', 'Dish']
+    )
+    expect(tables.map(write)).toEqual([
+      'orderitems (id)',
+      'dishes (id)',
+      'orderitems_dishes (order_item_id, dishes_id)',
+    ])
+    expect(links).toEqual([
+      { from: 0, to: 2, ends: ['one', 'many'] },
+      { from: 2, to: 1, ends: ['many', 'one'] },
+    ])
+  })
+
+  it('should not repeat a column', () => {
+    const { tables } = draw(
+      ['Author', 'Book'],
+      ['Author', 'ONE_TO_MANY', 'Book'],
+      ['Book', 'MANY_TO_ONE', 'Author']
+    )
+    expect(tables.map(write)).toEqual(['authors (id)', 'books (id, author_id)'])
+  })
+
+  it('should keep an entity without a name', () => {
+    expect(draw(['']).tables.map(write)).toEqual(['Unnamed (id)'])
+  })
+
+  it('should know every type that can be chosen', () => {
+    typeOptions
+      .flatMap(({ values }) => values)
+      .forEach(({ value }) =>
+        expect(columnTypes).toHaveProperty(value.split('.').pop())
+      )
+  })
+})

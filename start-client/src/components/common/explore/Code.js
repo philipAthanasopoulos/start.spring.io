@@ -1,19 +1,16 @@
 import Highlight from 'prism-react-renderer'
-import Prism from 'prism-react-renderer/prism'
 import PropTypes from 'prop-types'
 import React from 'react'
 import get from 'lodash/get'
 import ReactMarkdown from 'react-markdown'
 
-if (typeof global !== 'undefined') {
-  global.Prism = Prism
-  require('prismjs/components/prism-java') // eslint-disable-line
-  require('prismjs/components/prism-kotlin') // eslint-disable-line
-  require('prismjs/components/prism-properties') // eslint-disable-line
-  require('prismjs/components/prism-groovy') // eslint-disable-line
-  require('prismjs/components/prism-git') // eslint-disable-line
-  require('prismjs/components/prism-markup') // eslint-disable-line
-}
+import Prism from '../../utils/Prism'
+import 'prismjs/components/prism-java'
+import 'prismjs/components/prism-kotlin'
+import 'prismjs/components/prism-properties'
+import 'prismjs/components/prism-groovy'
+import 'prismjs/components/prism-git'
+import 'prismjs/components/prism-markup'
 
 function Code({ item }) {
   const code = get(item, 'content', '').replace(/\t/g, '  ')

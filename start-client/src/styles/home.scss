@@ -1,0 +1,839 @@
+// Landing page.
+$table: #0d2f2b;
+$paper: #e9f5ea;
+$paper-shade: #cbe4d1;
+$paper-deep: #b3d4bc;
+$moss: #9dbfae;
+$crane: #33ff66;
+
+$gutter: clamp(20px, 4vw, 56px);
+$fold: 0.6s cubic-bezier(0.6, 0, 0.2, 1);
+$lean: 3.5deg;
+$panel: calc((min(100vw, 1400px) - 2 * #{$gutter}) / 4);
+$flap: 276px;
+
+.home {
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: $table;
+  color: $paper;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.55;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  dl,
+  dd,
+  pre {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  h1,
+  h2 {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  a:focus-visible,
+  input:focus-visible {
+    outline: 3px solid $crane;
+    outline-offset: 3px;
+  }
+}
+
+.home-bar,
+.home-hero,
+.home-uml,
+.home-files,
+.home-mcp,
+.home-footer {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-inline: $gutter;
+}
+
+.home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 24px;
+}
+
+.home-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.home-link,
+.home-footer a {
+  color: $paper;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+
+  &:hover {
+    color: $crane;
+  }
+}
+
+.home-cta {
+  display: inline-block;
+  padding: 16px 28px;
+  // One folded corner, like the sheet.
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  background: $crane;
+  color: $table;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+
+  &:hover {
+    background: #7dff9d;
+  }
+
+  // The clipped corner would cut off an outer ring.
+  &:focus-visible {
+    outline-color: $table !important;
+    outline-offset: -6px !important;
+  }
+}
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
+  gap: 32px 64px;
+  align-items: end;
+  padding-block: clamp(32px, 5vw, 72px) clamp(40px, 4vw, 56px);
+
+  h1 {
+    font-size: clamp(42px, 6.4vw, 92px);
+
+    span {
+      display: block;
+    }
+  }
+}
+
+.home-intro {
+  display: grid;
+  gap: 24px;
+  justify-items: start;
+
+  p {
+    max-width: 42ch;
+  }
+}
+
+// The concertina sheet
+
+.home-sheet {
+  --panel: #{$panel};
+  display: flex;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 $gutter 32px;
+}
+
+.fold {
+  flex: none;
+  width: var(--panel);
+  transition: width $fold, transform $fold, visibility 0s;
+}
+
+// Opposite skews from a shared edge, so neighbours always meet at the crease.
+.fold-down {
+  transform: skewY($lean);
+  transform-origin: left top;
+}
+
+.fold-up {
+  transform: skewY(-$lean);
+  transform-origin: right top;
+}
+
+.fold-face {
+  // Overlaps the next panel slightly, so no gap shows at the crease.
+  width: calc(var(--panel) + 0.5px);
+  height: 100%;
+  min-height: 440px;
+  padding: 28px 20px;
+  background: $paper;
+  color: $table;
+  transform-origin: left;
+  transition: transform $fold, background-color $fold;
+
+  h2 {
+    margin-bottom: 20px;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+}
+
+.fold-up .fold-face {
+  background: $paper-shade;
+}
+
+.fold.is-folded {
+  width: 0;
+  visibility: hidden;
+  transition: width $fold, transform $fold, visibility 0s 0.6s;
+
+  .fold-face {
+    transform: scaleX(0);
+  }
+}
+
+// The database choice hangs below the diagram and folds down from its edge.
+.home-flap {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: var(--panel);
+  height: $flap;
+  transition: visibility 0s;
+
+  &.is-shut {
+    visibility: hidden;
+    transition: visibility 0s 0.6s;
+
+    .home-flap-face {
+      transform: scaleY(0);
+    }
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+  }
+
+  legend {
+    margin-bottom: 6px;
+    font-size: 20px;
+  }
+
+  p {
+    margin: 14px 0 6px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}
+
+.home-flap-face {
+  height: 100%;
+  padding: 20px;
+  background: $paper-deep;
+  color: $table;
+  transform-origin: top;
+  transition: transform $fold;
+}
+
+.home-sheet-code {
+  background: none;
+  color: $table;
+  font: 12px/1.7 ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  code {
+    font: inherit;
+  }
+
+  mark {
+    background: rgba($crane, 0.6);
+    color: inherit;
+  }
+}
+
+.home-diagram {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.home-diagram-class {
+  padding: 12px 14px;
+  border: 2px solid $table;
+
+  label {
+    display: block;
+    font-size: 13px;
+  }
+
+  input {
+    width: 100%;
+    height: auto;
+    margin: 2px 0 6px;
+    padding: 4px 8px;
+    border: 0;
+    border-bottom: 2px solid $table;
+    border-radius: 0;
+    background: rgba($crane, 0.6);
+    color: $table;
+    font: 600 18px/1.4 'Metropolis', Arial, sans-serif;
+  }
+}
+
+.home-diagram-line {
+  margin-left: 28px;
+  padding: 10px 0 10px 14px;
+  border-left: 2px solid $table;
+  font-size: 13px;
+}
+
+.home-sheet fieldset,
+.home-uml fieldset {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+  font-size: 15px;
+
+  legend {
+    padding: 0;
+    font-weight: 600;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    cursor: pointer;
+  }
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: $table;
+  }
+}
+
+.home .home-sheet input:focus-visible {
+  outline-color: $table;
+}
+
+.home-sheet-note {
+  max-width: 1400px;
+  margin: 0 auto !important;
+  padding: 16px $gutter 0 !important;
+  color: $moss;
+  font-size: 15px;
+  transition: min-height $fold;
+}
+
+@media (min-width: 1201px) {
+  // Beside the flap, which is as tall as this note while it is open.
+  .home-sheet-note {
+    padding-left: calc(#{$gutter} + #{$panel} + 24px) !important;
+  }
+
+  .has-flap + .home-sheet-note {
+    min-height: $flap;
+  }
+}
+
+.home-uml {
+  --panel: #{$panel};
+  display: grid;
+  // The first column is one panel wide, so these creases line up with the sheet.
+  grid-template-columns: var(--panel) 1fr;
+  align-items: start;
+  padding-top: clamp(64px, 7vw, 104px);
+
+  h2 {
+    margin-bottom: 20px;
+    font-size: clamp(30px, 2.7vw, 38px);
+  }
+
+  fieldset input {
+    accent-color: $crane;
+  }
+}
+
+.home-uml-text {
+  padding-right: 32px;
+}
+
+.home-uml-sheet {
+  display: flex;
+
+  .fold-face {
+    display: flex;
+    align-items: flex-start;
+    min-height: 330px;
+    padding: 72px 0 0;
+  }
+
+  .fold:first-child .fold-face {
+    padding-left: 24px;
+  }
+
+  .fold:last-child .fold-face {
+    padding-right: 24px;
+  }
+}
+
+.uml-class {
+  flex: none;
+  width: 150px;
+  border: 2px solid $table;
+  font-size: 16px;
+
+  strong {
+    display: block;
+    padding: 14px 8px;
+    border-bottom: 2px solid $table;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  ul {
+    padding: 10px 14px;
+    background: rgba($crane, 0.6);
+  }
+}
+
+.uml-line {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  margin-top: 56px;
+  background: $table;
+  transition: opacity $fold;
+
+  &.is-off {
+    opacity: 0;
+  }
+
+  span {
+    position: absolute;
+    bottom: 6px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  &.has-arrow::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    width: 12px;
+    height: 14px;
+    background: $table;
+  }
+}
+
+.uml-before {
+  span,
+  &::after {
+    right: 0;
+  }
+
+  span {
+    padding-right: 12px;
+  }
+
+  &::after {
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+}
+
+.uml-after {
+  span,
+  &::after {
+    left: 0;
+  }
+
+  span {
+    padding-left: 12px;
+  }
+
+  &::after {
+    clip-path: polygon(100% 0, 0 50%, 100% 100%);
+  }
+}
+
+.home-mcp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px 64px;
+  align-items: start;
+  padding-bottom: clamp(64px, 7vw, 104px);
+
+  h2 {
+    margin-bottom: 24px;
+    font-size: clamp(30px, 3.4vw, 46px);
+  }
+
+  p {
+    max-width: 52ch;
+  }
+}
+
+.home-requests {
+  color: $table;
+
+  li {
+    background: $paper;
+  }
+
+  li:nth-child(even) {
+    background: $paper-shade;
+  }
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 20px 24px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    &:focus-visible {
+      outline: 3px solid $table;
+      outline-offset: -6px;
+    }
+  }
+}
+
+.home-reply {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows $fold, visibility 0s 0.6s;
+
+  p {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 24px;
+  }
+
+  p::after {
+    content: '';
+    display: block;
+    height: 20px;
+  }
+
+  .is-open & {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows $fold, visibility 0s;
+  }
+}
+
+.home-files {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 40px 64px;
+  padding-block: clamp(80px, 10vw, 144px);
+
+  h2 {
+    font-size: clamp(30px, 3.4vw, 46px);
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 32px;
+    padding: 14px 0;
+  }
+
+  dt {
+    font-size: 20px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    color: $moss;
+  }
+}
+
+.home-steps {
+  padding: clamp(110px, 13vw, 190px)
+    max(#{$gutter}, calc((100vw - 1400px) / 2 + #{$gutter}))
+    clamp(64px, 7vw, 104px);
+  clip-path: polygon(0 7vw, 100% 0, 100% 100%, 0 100%);
+  background: $paper;
+  color: $table;
+
+  h2 {
+    max-width: 14ch;
+    font-size: clamp(36px, 5vw, 68px);
+  }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 40px;
+    margin: 56px 0 64px;
+  }
+
+  h3 {
+    margin-bottom: 8px;
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  justify-content: space-between;
+  padding-block: 32px;
+  font-size: 15px;
+}
+
+// The sheet opens once, panel by panel, when the page loads.
+@media (min-width: 1201px) and (prefers-reduced-motion: no-preference) {
+  .fold:not(:first-child):not(.is-folded) {
+    animation: unfold-width $fold backwards;
+
+    .fold-face {
+      animation: unfold-face $fold backwards;
+    }
+  }
+
+  @for $i from 2 through 4 {
+    .fold:nth-child(#{$i}),
+    .fold:nth-child(#{$i}) .fold-face {
+      animation-delay: #{0.25s + ($i - 2) * 0.35s} !important;
+    }
+  }
+}
+
+@media (min-width: 1201px) and (prefers-reduced-motion: no-preference) {
+  .home-flap:not(.is-shut) .home-flap-face {
+    animation: unfold-flap $fold 1.3s backwards;
+  }
+}
+
+@keyframes unfold-flap {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes unfold-width {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes unfold-face {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+// Narrow screens: the same sheet, folded top to bottom.
+@media (max-width: 1200px) {
+  .home-sheet {
+    --panel: 100%;
+    flex-direction: column;
+  }
+
+  .fold {
+    display: grid;
+    grid-template-rows: 1fr;
+    transform: none;
+    transition: grid-template-rows $fold, visibility 0s;
+
+    &.is-folded {
+      grid-template-rows: 0fr;
+      width: 100%;
+      transition: grid-template-rows $fold, visibility 0s 0.6s;
+    }
+  }
+
+  .fold-face {
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .fold.is-folded .fold-face {
+    padding-block: 0;
+    transform: none;
+  }
+
+  .home-flap {
+    position: static;
+    display: grid;
+    grid-template-rows: 1fr;
+    width: 100%;
+    height: auto;
+    transition: grid-template-rows $fold, visibility 0s;
+
+    &.is-shut {
+      grid-template-rows: 0fr;
+      transition: grid-template-rows $fold, visibility 0s 0.6s;
+
+      .home-flap-face {
+        padding-block: 0;
+        transform: none;
+      }
+    }
+  }
+
+  .home-flap-face {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .home-uml {
+    --panel: 100%;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px 64px;
+  }
+
+  .home-uml-text {
+    padding-right: 0;
+  }
+
+  .home-uml-sheet {
+    flex-direction: column;
+
+    .fold-face {
+      flex-direction: column;
+      min-height: 0;
+      padding: 0 24px;
+    }
+
+    .fold:first-child .fold-face {
+      padding-top: 28px;
+    }
+
+    .fold:last-child:not(.is-folded) .fold-face {
+      padding-bottom: 28px;
+    }
+  }
+
+  .uml-class {
+    width: min(100%, 240px);
+  }
+
+  .uml-line {
+    flex: none;
+    width: 2px;
+    height: 36px;
+    margin: 0 0 0 48px;
+
+    span {
+      left: 14px;
+      right: auto;
+      bottom: auto;
+      padding: 0;
+    }
+
+    &.has-arrow::after {
+      left: -6px;
+      right: auto;
+      width: 14px;
+      height: 12px;
+    }
+  }
+
+  .uml-before {
+    span {
+      bottom: 6px;
+    }
+
+    &.has-arrow::after {
+      top: auto;
+      bottom: 0;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+  }
+
+  .uml-after {
+    span {
+      top: 6px;
+    }
+
+    &.has-arrow::after {
+      top: 0;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+  }
+}
+
+@media (max-width: 1024px) {
+  .home-hero,
+  .home-files,
+  .home-mcp {
+    grid-template-columns: 1fr;
+  }
+
+  .home-steps ol {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-uml {
+    grid-template-columns: 1fr;
+  }
+
+  .home-hero h1 {
+    font-size: 9.8vw;
+  }
+
+  .home-steps ol,
+  .home-files dl > div {
+    grid-template-columns: 1fr;
+  }
+
+  .home-steps ol {
+    gap: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold,
+  .fold-face,
+  .home-flap-face,
+  .home-reply,
+  .home-sheet-note,
+  .uml-line {
+    transition: none !important;
+  }
+}

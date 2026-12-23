@@ -1,13 +1,38 @@
+import PropTypes from 'prop-types'
 import React, { useContext } from 'react'
-import { Control, FieldInput } from './index'
 import get from 'lodash/get'
+import { BiTrash } from 'react-icons/bi'
+import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
+import useRows from '../../utils/Rows'
+import kinds, { hasArrow } from '../UmlGraph/kinds'
 import { Button } from '../form'
-import { BiPlusCircle, BiTrash } from 'react-icons/bi'
-import { FaArrowsTurnToDots } from 'react-icons/fa6'
+
+function End({ kind, end }) {
+  return (
+    <span
+      className={`association-end ${
+        kind && kind[end] === '*' ? 'is-many' : ''
+      } ${kind && hasArrow(kind, end) ? 'has-arrow' : ''}`}
+      aria-hidden
+    >
+      {kind && kind[end]}
+    </span>
+  )
+}
+
+End.defaultProps = { kind: null }
+
+End.propTypes = {
+  kind: PropTypes.arrayOf(PropTypes.string),
+  end: PropTypes.number.isRequired,
+}
 
 function AssociationDescriptionsForm() {
   const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
+
+  const associations = get(values, 'associationDescriptions', [])
+  const rows = useRows()
 
   const handleAssociationChange = (index, field, value) => {
     dispatchInitializr({
@@ -27,134 +52,112 @@ function AssociationDescriptionsForm() {
     dispatchInitializr({ type: 'ADD_ASSOCIATION' })
   }
 
+  const names = get(values, 'domainClassDescriptions', []).map(
+    ({ className }) => className
+  )
+  const classOptions = [...new Set(names)].filter(Boolean).map(name => (
+    <option key={name} value={name}>
+      {name}
+    </option>
+  ))
+
   return (
-    <Control text='Associations' icon={<FaArrowsTurnToDots />}>
-      <div>
-        {get(values, 'associationDescriptions', []).map(
-          (association, index) => (
-            <div key={`association-${index}`}>
-              <div>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr 1fr auto',
-                    alignItems: 'center',
-                    columnGap: '20px',
-                    rowGap: '8px',
-                    marginBottom: '10px',
-                    padding: '4px 0',
-                  }}
+    <Control text='Relationships'>
+      <div ref={rows.list}>
+        {associations.map((association, index) => {
+          const { firstClassName, secondClassName, assotiationType } =
+            association
+          const kind = kinds[assotiationType]
+          const isComplete =
+            kind &&
+            names.includes(firstClassName) &&
+            names.includes(secondClassName)
+          return (
+            <div
+              key={`association-${index}`}
+              className={`association-row ${isComplete ? 'is-complete' : ''}`}
+            >
+              <select
+                id={`select-firstClassName-${index}`}
+                className='association-entity'
+                aria-label='First entity'
+                value={firstClassName || ''}
+                onChange={event =>
+                  handleAssociationChange(
+                    index,
+                    'firstClassName',
+                    event.target.value
+                  )
+                }
+              >
+                <option value=''>Entity</option>
+                {classOptions}
+              </select>
+              {/* The line between them, as in the diagram. */}
+              <div className='association-link'>
+                <End kind={kind} end={0} />
+                <select
+                  name={`fieldType-${index}`}
+                  aria-label='Relationship type'
+                  value={assotiationType || ''}
+                  onChange={event =>
+                    handleAssociationChange(
+                      index,
+                      'assotiationType',
+                      event.target.value
+                    )
+                  }
                 >
-                  {/* First class select */}
-                  <select
-                    id={`select-firstClassName-${index}`}
-                    value={association.firstClassName || ''}
-                    style={{
-                      width: '100%',
-                      minWidth: '160px',
-                      padding: '8px 12px',
-                    }}
-                    onChange={event =>
-                      handleAssociationChange(
-                        index,
-                        'firstClassName',
-                        event.target.value
-                      )
-                    }
-                  >
-                    <option value=''>Select class</option>
-                    {get(values, 'domainClassDescriptions', []).map(
-                      (desc, i) => (
-                        <option key={i} value={desc.className}>
-                          {desc.className}
-                        </option>
-                      )
-                    )}
-                  </select>
-
-                  {/* Association type select */}
-                  <select
-                    name={`fieldType-${index}`}
-                    style={{
-                      width: '100%',
-                      minWidth: '160px',
-                      padding: '8px 12px',
-                    }}
-                    value={association.assotiationType || ''}
-                    onChange={event =>
-                      handleAssociationChange(
-                        index,
-                        'assotiationType',
-                        event.target.value
-                      )
-                    }
-                  >
-                    <option value=''>Select type</option>
-                    <option value='ONE_TO_ONE'>One to One</option>
-                    <option value='ONE_TO_MANY'>One to Many</option>
-                    <option value='MANY_TO_ONE'>Many to One</option>
-                    <option value='MANY_TO_MANY'>Many to Many</option>
-                  </select>
-
-                  {/* Second class select */}
-                  <select
-                    id={`select-secondClassName-${index}`}
-                    value={association.secondClassName || ''}
-                    style={{
-                      width: '100%',
-                      minWidth: '160px',
-                      padding: '8px 12px',
-                    }}
-                    onChange={event =>
-                      handleAssociationChange(
-                        index,
-                        'secondClassName',
-                        event.target.value
-                      )
-                    }
-                  >
-                    <option value=''>Select class</option>
-                    {get(values, 'domainClassDescriptions', []).map(
-                      (desc, i) => (
-                        <option key={i} value={desc.className}>
-                          {desc.className}
-                        </option>
-                      )
-                    )}
-                  </select>
-
-                  {/* Remove button */}
-                  <Button
-                    type='button'
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      height: '40px',
-                      width: '40px',
-                      padding: 0,
-                    }}
-                    onClick={() => handleRemoveAssociation(index)}
-                    title='Remove Association'
-                  >
-                    <BiTrash style={{ fontSize: '20px' }} />
-                  </Button>
-                </div>
+                  <option value=''>Type</option>
+                  {Object.entries(kinds).map(([key, [, , text]]) => (
+                    <option key={key} value={key}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+                <End kind={kind} end={1} />
               </div>
+              <select
+                id={`select-secondClassName-${index}`}
+                className='association-entity'
+                aria-label='Second entity'
+                value={secondClassName || ''}
+                onChange={event =>
+                  handleAssociationChange(
+                    index,
+                    'secondClassName',
+                    event.target.value
+                  )
+                }
+              >
+                <option value=''>Entity</option>
+                {classOptions}
+              </select>
+              <button
+                type='button'
+                className='icon-button'
+                onClick={() => rows.remove(index, handleRemoveAssociation)}
+                title='Remove relationship'
+                aria-label='Remove relationship'
+              >
+                <BiTrash />
+              </button>
             </div>
           )
-        )}
+        })}
+      </div>
+      {names.length > 0 || associations.length > 0 ? (
         <Button
           id='add-association'
-          variant='primary'
-          onClick={handleAddAssociation}
+          onClick={() => rows.add(handleAddAssociation)}
         >
-          <div className='add-association-btn'>
-            <BiPlusCircle />
-            New Association
-          </div>
+          Add relationship
         </Button>
-      </div>
+      ) : (
+        <p className='page-note'>
+          Relationships link your entities. Add an entity to start.
+        </p>
+      )}
     </Control>
   )
 }

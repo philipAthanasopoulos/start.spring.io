@@ -1,414 +1,477 @@
-import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router'
-import Highlight from 'prism-react-renderer'
-import Prism from 'prism-react-renderer/prism'
+import '../../../styles/home.scss'
 
-if (typeof global !== 'undefined') {
-  global.Prism = Prism
-  require('prismjs/components/prism-java')
+import PropTypes from 'prop-types'
+import React, { useState } from 'react'
+import { Link } from 'react-router'
+
+import MarkedCode from '../layout/MarkedCode'
+import crane from '../../../images/crane.svg'
+
+// «Marked» words come from the diagram and are highlighted on the sheet.
+const entityCode = (cls, lombok, [, annotation, , to]) => `@Entity${
+  lombok ? '\n@Data' : ''
 }
-import {
-  FaCode,
-  FaLayerGroup,
-  FaArrowRight,
-  FaProjectDiagram,
-  FaPlus,
-  FaRocket,
-  FaShieldAlt,
-  FaCogs,
-  FaBrain,
-} from 'react-icons/fa'
-import {
-  SiGithubcopilot,
-  SiClaude,
-  SiOpenai,
-  SiGooglegemini,
-  SiPerplexity,
-} from 'react-icons/si'
+public class «${cls}» {
 
-import { Logo } from '../layout'
-import { Button } from '../form'
-import MCP_QUERIES from './mcp-queries.json'
-import { BiServer } from 'react-icons/bi'
-import { AiOutlineArrowRight } from 'react-icons/ai'
+  @Id
+  @GeneratedValue
+  private Long id;
 
-const CODE_EXAMPLE = `@RestController
-@RequestMapping("/api/users")
-public class UserController {
-    
-    @GetMapping
-    public List<User> getUsers() {
-        return userService.findAll();
-    }
-}`
+  private String «name»;
+  private String «email»;
 
-function BrightenText({ text }) {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const segments = text.split(/([.,])/)
-  const joinedSegments = []
-  for (let i = 0; i < segments.length; i += 2) {
-    joinedSegments.push(segments[i] + (segments[i + 1] || ''))
+  «${annotation}»
+  private ${to === '*' ? 'List<«Book»> «books»' : '«Book» «book»'};
+${lombok ? '' : '\n  // getters and setters\n'}}`
+
+const restCode = (cls, path) => `@RestController
+@RequestMapping("/api/«${path}»")
+public class «${cls}»Controller {
+
+  private final «${cls}»Service service;
+
+  @GetMapping
+  public List<«${cls}»> findAll() {
+    return service.findAll();
   }
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveIndex(prev => (prev + 1) % joinedSegments.length)
-    }, 3000)
-    return () => clearInterval(interval)
-  }, [joinedSegments.length])
+  // create, update, delete
+}`
 
+const viewCode = (cls, path, item) => `<h1>«${cls}» list</h1>
+
+<table>
+  <tr th:each="«${item}» : \${«${path}»}">
+    <td th:text="\${«${item}».«name»}">
+    </td>
+    <td th:text="\${«${item}».«email»}">
+    </td>
+  </tr>
+</table>`
+
+// Name, annotation, then how many there are at each end of the line.
+const relations = [
+  ['One to one', '@OneToOne', '1', '1'],
+  ['One to many', '@OneToMany', '1', '*'],
+  ['Many to one', '@ManyToOne', '*', '1'],
+  ['Many to many', '@ManyToMany', '*', '*'],
+]
+
+// The drivers the generator adds, as listed in start-site's application.yml.
+const databases = [
+  ['PostgreSQL', 'org.postgresql:postgresql'],
+  ['MySQL', 'com.mysql:mysql-connector-j'],
+  ['MariaDB', 'org.mariadb.jdbc:mariadb-java-client'],
+  ['Oracle', 'com.oracle.database.jdbc:ojdbc11'],
+  ['SQL Server', 'com.microsoft.sqlserver:mssql-jdbc'],
+  ['SQLite', 'org.xerial:sqlite-jdbc'],
+]
+
+function Panel({ title, open = true, lean, flap = null, children }) {
   return (
-    <span className='brighten-animate'>
-      {joinedSegments.map((segment, index) => (
-        <span key={index} className={index === activeIndex ? 'active' : ''}>
-          {segment}
-        </span>
-      ))}
+    <div
+      className={`fold fold-${lean} ${open ? '' : 'is-folded'}`}
+      aria-hidden={!open}
+    >
+      <div className='fold-face'>
+        <h2>{title}</h2>
+        {children}
+      </div>
+      {flap}
+    </div>
+  )
+}
+
+Panel.propTypes = {
+  title: PropTypes.string.isRequired,
+  // eslint-disable-next-line react/require-default-props
+  open: PropTypes.bool,
+  lean: PropTypes.oneOf(['up', 'down']).isRequired,
+  // eslint-disable-next-line react/require-default-props
+  flap: PropTypes.node,
+  children: PropTypes.node.isRequired,
+}
+
+// Half a link, up to the crease. As in the builder, arrows point at the "many".
+function UmlLine({ side, count, other, shown = true }) {
+  const arrow = count === '*' && other === '1' ? 'has-arrow' : ''
+  return (
+    <span className={`uml-line uml-${side} ${arrow} ${shown ? '' : 'is-off'}`}>
+      <span>{count}</span>
     </span>
   )
 }
 
-function Homepage() {
-  const navigate = useNavigate()
-  const [typedCode, setTypedCode] = useState('')
-  const [activeQueries, setActiveQueries] = useState([])
+UmlLine.propTypes = {
+  side: PropTypes.oneOf(['before', 'after']).isRequired,
+  count: PropTypes.string.isRequired,
+  other: PropTypes.string.isRequired,
+  // eslint-disable-next-line react/require-default-props
+  shown: PropTypes.bool,
+}
 
-  useEffect(() => {
-    let currentIndex = 0
-    const interval = setInterval(() => {
-      if (currentIndex <= CODE_EXAMPLE.length) {
-        setTypedCode(CODE_EXAMPLE.slice(0, currentIndex))
-        currentIndex++
-      } else {
-        clearInterval(interval)
-      }
-    }, 30)
-    return () => clearInterval(interval)
-  }, [])
+function UmlClass({ name, fields }) {
+  return (
+    <div className='uml-class'>
+      <strong>{name}</strong>
+      <ul>
+        {fields.map(field => (
+          <li key={field}>- {field}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const randomQuery =
-        MCP_QUERIES[Math.floor(Math.random() * MCP_QUERIES.length)]
-      const id = Date.now()
-      const side = Math.random() > 0.5 ? 'left' : 'right'
-      const agents = ['copilot', 'claude', 'openai', 'gemini', 'perplexity']
-      const agent = agents[Math.floor(Math.random() * agents.length)]
-      const rotation = Math.floor(Math.random() * 10) - 5 // Random rotation between -5 and 5 degrees
+UmlClass.propTypes = {
+  name: PropTypes.string.isRequired,
+  fields: PropTypes.arrayOf(PropTypes.string).isRequired,
+}
 
-      setActiveQueries(prev => [
-        ...prev,
-        { id, text: randomQuery, side, agent, rotation },
-      ])
-
-      setTimeout(() => {
-        setActiveQueries(prev => prev.filter(q => q.id !== id))
-      }, 4000)
-    }, 3000)
-
-    return () => clearInterval(interval)
-  }, [])
-
-  const goToApp = () => {
-    navigate('/app')
-  }
+function Uml({ cls, relation, onRelation }) {
+  const [third, setThird] = useState(true)
+  const [label, , from, to] = relation
 
   return (
-    <div className='homepage'>
-      <header className='hero'>
-        <div className='hero-content'>
-          <div className='hero-logo'>
-            <Logo />
-            <h1>Bootcrane</h1>
-          </div>
-          <p className='hero-subtitle'>
-            <BrightenText text='Turn your ideas into production ready Spring projects' />
-          </p>
-          <div className='hero-actions'>
-            <Button
-              id='try-now'
-              variant='primary'
-              onClick={goToApp}
-              className='button btn-get-started'
-            >
-              <span className='btn-content'>
-                Boot UP<AiOutlineArrowRight />
-              </span>
-              <span className='btn-logo'>
-                <Logo />
-              </span>
-            </Button>
+    <section className='home-uml'>
+      <div className='home-uml-text'>
+        <h2>See it as a UML diagram</h2>
+        <p>
+          Bootcrane draws your classes and the links between them, and redraws
+          when you change something.
+        </p>
+        <fieldset>
+          <legend>{cls} to Book</legend>
+          {relations.map(option => (
+            <label key={option[0]} htmlFor={`home-uml-${option[1]}`}>
+              <input
+                id={`home-uml-${option[1]}`}
+                type='radio'
+                name='home-uml'
+                checked={relation === option}
+                onChange={() => onRelation(option)}
+              />
+              {option[0]}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend>Third class</legend>
+          <label htmlFor='home-uml-third'>
+            <input
+              id='home-uml-third'
+              type='checkbox'
+              checked={third}
+              onChange={e => setThird(e.target.checked)}
+            />
+            Publisher
+          </label>
+        </fieldset>
+      </div>
+      <div
+        className='home-uml-sheet'
+        role='img'
+        aria-label={`UML class diagram. ${cls} to Book: ${label.toLowerCase()}.${
+          third ? ' Book to Publisher: many to one.' : ''
+        }`}
+      >
+        <div className='fold fold-down'>
+          <div className='fold-face'>
+            <UmlClass name={cls} fields={['name', 'email']} />
+            <UmlLine side='after' count={from} other={to} />
           </div>
         </div>
+        <div className='fold fold-up'>
+          <div className='fold-face'>
+            <UmlLine side='before' count={to} other={from} />
+            <UmlClass name='Book' fields={['title']} />
+            <UmlLine side='after' count='*' other='1' shown={third} />
+          </div>
+        </div>
+        <div className={`fold fold-down ${third ? '' : 'is-folded'}`}>
+          <div className='fold-face'>
+            <UmlLine side='before' count='1' other='*' />
+            <UmlClass name='Publisher' fields={['city']} />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+Uml.propTypes = {
+  cls: PropTypes.string.isRequired,
+  relation: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onRelation: PropTypes.func.isRequired,
+}
+
+function Requests({ item, path }) {
+  const [open, setOpen] = useState(0)
+  const requests = [
+    [`Create 20 random ${path}`, `Done. I added 20 ${path} to your database.`],
+    [`Get the latest ${item}`, 'Ada Lovelace, ada@example.com'],
+    [`Delete the ${item} with id 5`, `Done. I deleted ${item} 5.`],
+  ]
+
+  return (
+    <ul className='home-requests'>
+      {requests.map(([request, reply], i) => (
+        <li key={reply} className={open === i ? 'is-open' : ''}>
+          <button
+            type='button'
+            aria-expanded={open === i}
+            aria-controls={`home-reply-${i}`}
+            onClick={() => setOpen(open === i ? -1 : i)}
+          >
+            {request}
+          </button>
+          <div id={`home-reply-${i}`} className='home-reply'>
+            <p>{reply}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+Requests.propTypes = {
+  item: PropTypes.string.isRequired,
+  path: PropTypes.string.isRequired,
+}
+
+function Homepage() {
+  const [name, setName] = useState('Author')
+  const [rest, setRest] = useState(true)
+  const [web, setWeb] = useState(true)
+  const [lombok, setLombok] = useState(false)
+  const [useDb, setUseDb] = useState(true)
+  const [db, setDb] = useState(databases[0])
+  const [relation, setRelation] = useState(relations[1])
+
+  const typed = name || 'Author'
+  const cls = typed[0].toUpperCase() + typed.slice(1)
+  const item = typed[0].toLowerCase() + typed.slice(1)
+  const path = `${item}s`
+
+  const files = [
+    [`${cls}.java`, 'The entity, with the fields and links you drew.'],
+    [`${cls}Repository.java`, 'Loads and saves it.'],
+    [`${cls}Service.java`, 'A place for your business rules.'],
+    rest && [`${cls}Controller.java`, 'REST endpoints that return JSON.'],
+    web && [`${path}.html`, 'A Thymeleaf page you can open in the browser.'],
+  ].filter(Boolean)
+
+  return (
+    <div className='home'>
+      <header className='home-bar'>
+        <span className='home-brand'>
+          <img src={crane} alt='' width='36' height='36' />
+          Bootcrane
+        </span>
+        <Link className='home-link' to='/app'>
+          Start a project
+        </Link>
       </header>
 
-      <section className='feature-section section-uml'>
-        <div className='section-container'>
-          <div className='feature-content'>
-            <div className='feature-icon'>
-              <FaProjectDiagram />
-            </div>
-            <h3>UML to Code</h3>
+      <main>
+        <section className='home-hero'>
+          <h1>
+            <span>Draw the classes.</span> <span>Unfold the project.</span>
+          </h1>
+          <div className='home-intro'>
             <p>
-              <BrightenText text='Transform your UML diagrams directly into functional Spring Boot applications.' />
+              Bootcrane turns your class diagram into a Spring Boot project,
+              with the entities, services, controllers and pages already
+              written.
             </p>
+            <Link className='home-cta' to='/app'>
+              Start a project
+            </Link>
           </div>
-          <div className='feature-preview'>
-            <div className='uml-mock-diagram'>
-              <div className='uml-class'>
-                <div className='uml-class-header'>User</div>
-                <div className='uml-class-body'>
-                  <div className='uml-property'>String username</div>
-                  <div className='uml-property'>String email</div>
-                  <div className='uml-method'>login()</div>
-                </div>
-              </div>
-              <div className='uml-relationship'>
-                <span className='relation-label'>1 to *</span>
-              </div>
-              <div className='uml-class'>
-                <div className='uml-class-header'>Order</div>
-                <div className='uml-class-body'>
-                  <div className='uml-property'>Long id</div>
-                  <div className='uml-property'>Date date</div>
-                </div>
-              </div>
-              <button
-                className='btn-add-entity'
-                onClick={e => e.preventDefault()}
-              >
-                <FaPlus /> Add Entity
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <section className='feature-section section-rest reverse'>
-        <div className='section-container'>
-          <div className='feature-content'>
-            <div className='feature-icon'>
-              <FaCode />
-            </div>
-            <h3>REST Controllers</h3>
-            <p>
-              <BrightenText text='Automatically generate clean, documented REST controllers based on your domain model.' />
-            </p>
-          </div>
-          <div className='feature-preview'>
-            <div className='code-preview'>
-              <Highlight
-                Prism={Prism}
-                code={typedCode}
-                language='java'
-                theme={undefined}
+        <section
+          className={`home-sheet ${useDb ? 'has-flap' : ''}`}
+          aria-label='Try it with an example'
+        >
+          <Panel
+            title='Your classes'
+            lean='down'
+            flap={
+              <div
+                className={`home-flap ${useDb ? '' : 'is-shut'}`}
+                aria-hidden={!useDb}
               >
-                {({
-                  className,
-                  style,
-                  tokens,
-                  getLineProps,
-                  getTokenProps,
-                }) => (
-                  <pre className={className} style={style}>
-                    {tokens.map((line, i) => (
-                      <div key={i} {...getLineProps({ line, key: i })}>
-                        {line.map((token, key) => (
-                          <span key={key} {...getTokenProps({ token, key })} />
-                        ))}
-                      </div>
+                <div className='home-flap-face'>
+                  <fieldset>
+                    <legend>Database</legend>
+                    {databases.map(option => (
+                      <label key={option[0]} htmlFor={`home-db-${option[0]}`}>
+                        <input
+                          id={`home-db-${option[0]}`}
+                          type='radio'
+                          name='home-db'
+                          checked={db === option}
+                          onChange={() => setDb(option)}
+                        />
+                        {option[0]}
+                      </label>
                     ))}
-                    <span className='cursor'></span>
-                  </pre>
-                )}
-              </Highlight>
+                  </fieldset>
+                  <p>Adds Spring Data JPA and the {db[0]} driver:</p>
+                  <MarkedCode>{`«${db[1]}»`}</MarkedCode>
+                </div>
+              </div>
+            }
+          >
+            <div className='home-diagram'>
+              <div className='home-diagram-class'>
+                {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
+                <label htmlFor='home-class-name'>Class name</label>
+                <input
+                  id='home-class-name'
+                  value={name}
+                  maxLength={12}
+                  autoComplete='off'
+                  spellCheck='false'
+                  onChange={e =>
+                    setName(
+                      e.target.value
+                        .replace(/[^A-Za-z0-9]/g, '')
+                        .replace(/^[0-9]+/, '')
+                    )
+                  }
+                />
+                <ul>
+                  <li>name: String</li>
+                  <li>email: String</li>
+                </ul>
+              </div>
+              <div className='home-diagram-line'>
+                {relation[0].toLowerCase()}
+              </div>
+              <div className='home-diagram-class'>
+                <strong>Book</strong>
+                <ul>
+                  <li>title: String</li>
+                </ul>
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
+            <fieldset>
+              <legend>Generate with</legend>
+              <label htmlFor='home-rest'>
+                <input
+                  id='home-rest'
+                  type='checkbox'
+                  checked={rest}
+                  onChange={e => setRest(e.target.checked)}
+                />
+                REST controller
+              </label>
+              <label htmlFor='home-web'>
+                <input
+                  id='home-web'
+                  type='checkbox'
+                  checked={web}
+                  onChange={e => setWeb(e.target.checked)}
+                />
+                Web controller
+              </label>
+              <label htmlFor='home-lombok'>
+                <input
+                  id='home-lombok'
+                  type='checkbox'
+                  checked={lombok}
+                  onChange={e => setLombok(e.target.checked)}
+                />
+                Lombok
+              </label>
+              <label htmlFor='home-database'>
+                <input
+                  id='home-database'
+                  type='checkbox'
+                  checked={useDb}
+                  onChange={e => setUseDb(e.target.checked)}
+                />
+                Database
+              </label>
+            </fieldset>
+          </Panel>
+          <Panel title='Entity' lean='up'>
+            <MarkedCode>{entityCode(cls, lombok, relation)}</MarkedCode>
+          </Panel>
+          <Panel title='REST controller' lean='down' open={rest}>
+            <MarkedCode>{restCode(cls, path)}</MarkedCode>
+          </Panel>
+          <Panel title='Web page' lean={rest ? 'up' : 'down'} open={web}>
+            <MarkedCode>{viewCode(cls, path, item)}</MarkedCode>
+          </Panel>
+        </section>
+        <p className='home-sheet-note'>
+          Rename the class, choose a database if you need one, or untick an
+          option to fold it away. Highlighted words come from your choices.
+        </p>
 
-      <section className='feature-section section-services'>
-        <div className='section-container'>
-          <div className='feature-content'>
-            <div className='feature-icon'>
-              <FaLayerGroup />
-            </div>
-            <h3>Services, Repos & Views</h3>
+        <Uml cls={cls} relation={relation} onRelation={setRelation} />
+
+        <section className='home-files'>
+          <h2>What you get for each class</h2>
+          <dl>
+            {files.map(([file, purpose]) => (
+              <div key={purpose}>
+                <dt>{file}</dt>
+                <dd>{purpose}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className='home-mcp'>
+          <div>
+            <h2>Coming soon: ask your project in plain words</h2>
             <p>
-              <BrightenText text='Full-stack generation including service layers, data repositories and Thymeleaf-powered web views.' />
+              We are adding an MCP server to Bootcrane. It will let assistants
+              like Claude and Copilot work with the data in your project. Open a
+              request to see the kind of reply you could get.
             </p>
           </div>
-          <div className='feature-preview'>
-            <div className='stack-preview'>
-              <div className='layer'>Thymeleaf Views</div>
-              <div className='layer'>Service Layer</div>
-              <div className='layer'>Data Repositories</div>
-            </div>
-          </div>
-        </div>
-      </section>
+          <Requests item={item} path={path} />
+        </section>
 
-      <section className='feature-section section-mcp reverse'>
-        <div className='section-container'>
-          <div className='feature-content'>
-            <div className='feature-icon'>
-              <FaBrain />
-            </div>
-            <h3>
-              MCP Server <span className='badge'>coming soon</span>{' '}
-            </h3>
-            <p>
-              <BrightenText text='Built-in MCP (Model Context Protocol) server support for seamless AI-driven development.' />
-            </p>
-          </div>
-          <div className='feature-preview'>
-            <div className='mcp-preview'>
-              <div className='pulse'>
-                <BiServer size={'40px'} />
-              </div>
-              <div className='agent-icon copilot'>
-                <SiGithubcopilot />
-                {activeQueries
-                  .filter(q => q.agent === 'copilot')
-                  .map(query => (
-                    <div
-                      key={query.id}
-                      className={`query-dialog ${query.side} ${query.agent}`}
-                      style={{ '--rotation': `${query.rotation}deg` }}
-                    >
-                      <div className='dialog-icon'>
-                        <SiGithubcopilot />
-                      </div>
-                      <div className='dialog-text'>{query.text}</div>
-                    </div>
-                  ))}
-              </div>
-              <div className='agent-icon claude'>
-                <SiClaude />
-                {activeQueries
-                  .filter(q => q.agent === 'claude')
-                  .map(query => (
-                    <div
-                      key={query.id}
-                      className={`query-dialog ${query.side} ${query.agent}`}
-                      style={{ '--rotation': `${query.rotation}deg` }}
-                    >
-                      <div className='dialog-icon'>
-                        <SiClaude />
-                      </div>
-                      <div className='dialog-text'>{query.text}</div>
-                    </div>
-                  ))}
-              </div>
-              <div className='agent-icon openai'>
-                <SiOpenai />
-                {activeQueries
-                  .filter(q => q.agent === 'openai')
-                  .map(query => (
-                    <div
-                      key={query.id}
-                      className={`query-dialog ${query.side} ${query.agent}`}
-                      style={{ '--rotation': `${query.rotation}deg` }}
-                    >
-                      <div className='dialog-icon'>
-                        <SiOpenai />
-                      </div>
-                      <div className='dialog-text'>{query.text}</div>
-                    </div>
-                  ))}
-              </div>
-              <div className='agent-icon gemini'>
-                <SiGooglegemini />
-                {activeQueries
-                  .filter(q => q.agent === 'gemini')
-                  .map(query => (
-                    <div
-                      key={query.id}
-                      className={`query-dialog ${query.side} ${query.agent}`}
-                      style={{ '--rotation': `${query.rotation}deg` }}
-                    >
-                      <div className='dialog-icon'>
-                        <SiGooglegemini />
-                      </div>
-                      <div className='dialog-text'>{query.text}</div>
-                    </div>
-                  ))}
-              </div>
-              <div className='agent-icon perplexity'>
-                <SiPerplexity />
-                {activeQueries
-                  .filter(q => q.agent === 'perplexity')
-                  .map(query => (
-                    <div
-                      key={query.id}
-                      className={`query-dialog ${query.side} ${query.agent}`}
-                      style={{ '--rotation': `${query.rotation}deg` }}
-                    >
-                      <div className='dialog-icon'>
-                        <SiPerplexity />
-                      </div>
-                      <div className='dialog-text'>{query.text}</div>
-                    </div>
-                  ))}
-              </div>
-              <span>MCP Server Active</span>
-            </div>
-          </div>
-        </div>
-      </section>
+        <section className='home-steps'>
+          <h2>From blank sheet to running app</h2>
+          <ol>
+            <li>
+              <h3>Add your classes</h3>
+              <p>Name each one, then give it fields and types.</p>
+            </li>
+            <li>
+              <h3>Link them</h3>
+              <p>
+                Choose one to one, one to many or many to many. The diagram
+                redraws as you go.
+              </p>
+            </li>
+            <li>
+              <h3>Pick a database, if you need one</h3>
+              <p>
+                There are six to choose from. Add any other Spring dependencies
+                here too.
+              </p>
+            </li>
+            <li>
+              <h3>Download and run</h3>
+              <p>Unzip the project and open it in your IDE.</p>
+            </li>
+          </ol>
+          <Link className='home-cta' to='/app'>
+            Start a project
+          </Link>
+        </section>
+      </main>
 
-      <section className='why-bootcrane'>
-        <div className='section-container'>
-          <h2>Why Bootcrane?</h2>
-          <div className='steps'>
-            <div className='step'>
-              <div className='step-icon'>
-                <FaShieldAlt />
-              </div>
-              <div className='step-content'>
-                <span className='step-number'>01</span>
-                <h4>Clean Architecture by Default</h4>
-                <p>
-                  Generate code that adheres to strict architectural standards,
-                  industry best practices, and proven design patterns from the
-                  start.
-                </p>
-              </div>
-            </div>
-            <div className='step'>
-              <div className='step-icon'>
-                <FaCogs />
-              </div>
-              <div className='step-content'>
-                <span className='step-number'>02</span>
-                <h4>Design-First Approach</h4>
-                <p>
-                  Shift your focus from boilerplate implementation to system
-                  design, allowing you to model complex domains before writing a
-                  single line of code.
-                </p>
-              </div>
-            </div>
-            <div className='step'>
-              <div className='step-icon'>
-                <FaRocket />
-              </div>
-              <div className='step-content'>
-                <span className='step-number'>03</span>
-                <h4>Accelerate Delivery</h4>
-                <p>
-                  Bridge the gap between ideation and production. Launch with a
-                  robust foundation and start delivering business value on day
-                  one.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <footer className='homepage-footer'>
-        <p>&copy; 2026 Bootcrane. Built with developers in mind.</p>
+      <footer className='home-footer'>
+        <p>&copy; 2026 Bootcrane</p>
         <p>
           Built while listening to{' '}
           <a href='https://www.youtube.com/watch?v=PqCloRZ8iTI&list=RDPqCloRZ8iTI'>

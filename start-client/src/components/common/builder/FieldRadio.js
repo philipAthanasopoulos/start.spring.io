@@ -1,14 +1,17 @@
-import PropTypes, { any } from 'prop-types'
+import PropTypes from 'prop-types'
 import React from 'react'
 
 import { Radio } from '../form'
 
-function FieldRadio({ id, text, value, onChange, disabled, options }) {
+function FieldRadio({ id, text, value, onChange, disabled, error, options }) {
   return (
     <div className='control control-inline'>
-      <label htmlFor={id}>{text}</label>
+      <span id={id} className='field-label'>
+        {text}
+      </span>
       <Radio
-        name='packaging'
+        labelledBy={id}
+        error={error}
         disabled={disabled}
         selected={value}
         options={options}
@@ -20,6 +23,7 @@ function FieldRadio({ id, text, value, onChange, disabled, options }) {
 
 FieldRadio.defaultProps = {
   disabled: false,
+  error: '',
   options: [],
 }
 
@@ -29,6 +33,7 @@ FieldRadio.propTypes = {
   value: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   disabled: PropTypes.bool,
+  error: PropTypes.string,
   options: PropTypes.arrayOf(
     PropTypes.shape({
       key: PropTypes.string,

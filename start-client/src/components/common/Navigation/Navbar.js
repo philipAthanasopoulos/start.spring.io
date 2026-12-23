@@ -1,81 +1,85 @@
-import React, { useContext } from 'react'
-import { TbCirclesRelation } from 'react-icons/tb'
+import React, { useContext, useLayoutEffect, useRef } from 'react'
 import { BsDiagram2Fill } from 'react-icons/bs'
-import { IoMdHammer } from 'react-icons/io'
-import { FaDatabase, FaShapes } from 'react-icons/fa6'
-import { LuLibraryBig, LuOrigami } from 'react-icons/lu'
+import { FaServer, FaShapes } from 'react-icons/fa6'
+import { LuOrigami } from 'react-icons/lu'
+import { VscMcp } from 'react-icons/vsc'
+import { Link } from 'react-router'
 import { Logo } from '../layout'
 import { AppContext } from '../../reducer/App'
 import Media from '../layout/Media'
-import { toast } from 'react-toastify'
-import { VscMcp } from 'react-icons/vsc'
-import { GiCargoCrane } from 'react-icons/gi'
-import { Link } from 'react-router'
+
+const tabs = [
+  { key: 'project', text: 'Project', Icon: LuOrigami },
+  { key: 'infrastructure', text: 'Infrastructure', Icon: FaServer },
+  { key: 'entities', text: 'Entities', Icon: FaShapes },
+  { key: 'diagram', text: 'Diagram', Icon: BsDiagram2Fill, badge: 'New' },
+  { key: 'mcp', text: 'MCP server', Icon: VscMcp, badge: 'Soon' },
+]
 
 function Navbar() {
   const { dispatch, activeTab } = useContext(AppContext)
+  const selected = useRef(null)
+  const previous = useRef(null)
+
+  useLayoutEffect(() => {
+    const item = selected.current
+    if (!item) return
+    const from = previous.current
+    previous.current = item
+    if (from && from !== item) window.scrollTo(0, 0)
+    // On small screens the menu scrolls sideways.
+    item.scrollIntoView({ block: 'nearest', inline: 'center' })
+    if (
+      from &&
+      from !== item &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      // The marker glides over from the previous item.
+      const x = from.offsetLeft - item.offsetLeft
+      const y = from.offsetTop - item.offsetTop
+      item.lastElementChild.animate(
+        [
+          {
+            transform: `translate(${x}px, ${y}px)`,
+            width: `${from.offsetWidth}px`,
+          },
+          { transform: 'none', width: `${item.offsetWidth}px` },
+        ],
+        { duration: 320, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' }
+      )
+    }
+  }, [activeTab])
 
   return (
-    <div className='navbar'>
-      <Link to={'/'} style ={{ textDecoration: 'none', color: 'inherit' }}>
+    <nav className='navbar'>
+      <Link to='/' style={{ textDecoration: 'none', color: 'inherit' }}>
         <div className='logo'>
           <Logo />
           <h1>Bootcrane</h1>
         </div>
       </Link>
       <ul>
-        <li
-          className={activeTab === 'project' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'project' })}
-        >
-          <LuOrigami /> Project
-        </li>
-        <li
-          className={activeTab === 'database' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'database' })}
-        >
-          <FaDatabase /> Database
-        </li>
-        <li
-          className={activeTab === 'entities' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'entities' })}
-        >
-          <FaShapes /> Entities
-        </li>
-        <li
-          className={activeTab === 'relationships' ? 'selected' : ''}
-          onClick={() =>
-            dispatch({ type: 'SET_TAB', payload: 'relationships' })
-          }
-        >
-          <TbCirclesRelation /> Relationships
-        </li>
-        <li
-          className={activeTab === 'diagram' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'diagram' })}
-          // onClick={() => toast.info('Coming soon')}
-        >
-          <BsDiagram2Fill /> Diagram
-          <span className='badge'>NEW</span>
-        </li>
-        <li
-          className={activeTab === 'dependencies' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'dependencies' })}
-        >
-          <LuLibraryBig /> Dependencies
-        </li>
-        <li
-          className={activeTab === 'mcp' ? 'selected' : ''}
-          onClick={() => dispatch({ type: 'SET_TAB', payload: 'mcp' })}
-        >
-          <VscMcp /> MCP Server
-          <span className='badge'>SOON</span>
-        </li>
+        {tabs.map(({ key, text, Icon, badge }) => (
+          <li
+            key={key}
+            className={activeTab === key ? 'selected' : ''}
+            ref={activeTab === key ? selected : null}
+          >
+            <button
+              type='button'
+              aria-current={activeTab === key ? 'page' : undefined}
+              onClick={() => dispatch({ type: 'SET_TAB', payload: key })}
+            >
+              <Icon />
+              {text}
+              {badge && <span className='badge'>{badge}</span>}
+            </button>
+            {activeTab === key && <span className='navbar-marker' />}
+          </li>
+        ))}
       </ul>
-      <div>
-        <Media />
-      </div>
-    </div>
+      <Media />
+    </nav>
   )
 }
 

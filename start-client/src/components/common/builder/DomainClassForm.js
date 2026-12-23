@@ -1,42 +1,72 @@
-import React, { useContext, useState } from 'react'
-import { Control, FieldInput } from './index'
+import PropTypes from 'prop-types'
+import React, { useContext, useRef, useState } from 'react'
 import get from 'lodash/get'
+import { BiSearch, BiTrash, BiX } from 'react-icons/bi'
+import { Control, FieldInput } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
+import useRows from '../../utils/Rows'
 import { Button } from '../form'
-import options from './typeOptions.json'
-import { GrClose } from 'react-icons/gr'
-import { BiPlus, BiPlusCircle, BiTrash } from 'react-icons/bi'
-import { FaShapes } from 'react-icons/fa6'
+import ConfirmDialog from './ConfirmDialog'
+import TypePicker from './TypePicker'
 
-function DomainClassForm() {
-  const {
-    values,
-    dispatch: dispatchInitializr,
-    errors,
-  } = useContext(InitializrContext)
-  const update = args => {
-    dispatchInitializr({ type: 'UPDATE', payload: args })
-  }
-  const [useLombok, setUseLombok] = useState(() => {
-    return get(values, 'useLombok')
-  })
+const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
 
-  const handleClassNameChange = (event, index) => {
+// What is lost with an entity.
+const describeLoss = ({ className, fields }, associations) => {
+  const links = associations.filter(
+    ({ firstClassName, secondClassName }) =>
+      className && [firstClassName, secondClassName].includes(className)
+  ).length
+  const parts = [
+    fields.length > 0 && count(fields.length, 'field'),
+    links > 0 && count(links, 'relationship'),
+  ].filter(Boolean)
+  return parts.length > 0
+    ? `This also removes its ${parts.join(' and ')}.`
+    : 'It has no fields or relationships.'
+}
+
+function Entity({ description, index, hidden, onRename, onRemove }) {
+  const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
+  const rows = useRows()
+  const linkedName = useRef('')
+
+  const isTaken = name =>
+    get(values, 'domainClassDescriptions', []).some(
+      ({ className }, i) => i !== index && className === name
+    )
+
+  const handleClassNameChange = event => {
+    const { value } = event.target
     dispatchInitializr({
       type: 'UPDATE_DOMAIN_CLASS',
-      payload: { index, field: 'className', value: event.target.value },
+      payload: { index, field: 'className', value },
     })
+    onRename(value)
+    // The relationships take over the new name. They wait while it is empty
+    // or the same as another one, because then nothing tells them apart.
+    if (!linkedName.current || !value || isTaken(value)) return
+    const rename = name => (name === linkedName.current ? value : name)
+    dispatchInitializr({
+      type: 'UPDATE',
+      payload: {
+        associationDescriptions: get(values, 'associationDescriptions', []).map(
+          link => ({
+            ...link,
+            firstClassName: rename(link.firstClassName),
+            secondClassName: rename(link.secondClassName),
+          })
+        ),
+      },
+    })
+    linkedName.current = value
   }
 
-  const handleRemoveEntity = index => {
-    dispatchInitializr({ type: 'REMOVE_DOMAIN_CLASS', payload: { index } })
-  }
-
-  const handleFieldNameChange = (event, classIndex, fieldIndex) => {
+  const handleFieldNameChange = (event, fieldIndex) => {
     dispatchInitializr({
       type: 'UPDATE_FIELD',
       payload: {
-        classIndex,
+        classIndex: index,
         fieldIndex,
         field: 'fieldName',
         value: event.target.value,
@@ -44,30 +74,30 @@ function DomainClassForm() {
     })
   }
 
-  const handleFieldTypeChange = (event, classIndex, fieldIndex) => {
+  const handleFieldTypeChange = (value, fieldIndex) => {
     dispatchInitializr({
       type: 'UPDATE_FIELD',
       payload: {
-        classIndex,
+        classIndex: index,
         fieldIndex,
         field: 'classType',
-        value: event.target.value,
+        value,
       },
     })
   }
 
-  const handleRemoveField = (classIndex, fieldIndex) => {
+  const handleRemoveField = fieldIndex => {
     dispatchInitializr({
       type: 'REMOVE_FIELD',
-      payload: { classIndex, fieldIndex },
+      payload: { classIndex: index, fieldIndex },
     })
   }
 
-  const handleAddField = classIndex => {
-    dispatchInitializr({ type: 'ADD_FIELD', payload: { classIndex } })
+  const handleAddField = () => {
+    dispatchInitializr({ type: 'ADD_FIELD', payload: { classIndex: index } })
   }
 
-  const handleToggleRestController = (event, index) => {
+  const handleToggleRestController = event => {
     dispatchInitializr({
       type: 'TOGGLE_REST_CONTROLLER',
       payload: {
@@ -77,12 +107,161 @@ function DomainClassForm() {
     })
   }
 
-  const handleToggleFrontendController = (event, index) => {
+  const handleToggleFrontendController = event => {
     dispatchInitializr({
       type: 'TOGGLE_FRONTEND_CONTROLLER',
       payload: {
         index,
         value: event.target.checked,
+      },
+    })
+  }
+
+  return (
+    <div className='domain-description' hidden={hidden}>
+      <div
+        className='domain-row domain-name'
+        onFocus={() => {
+          const { className } = description
+          linkedName.current = isTaken(className) ? '' : className
+        }}
+      >
+        <FieldInput
+          id={`input-domainClassName-${index}`}
+          value={description.className || ''}
+          text='Name'
+          placeholder='e.g. User'
+          onChange={handleClassNameChange}
+        />
+        <button
+          type='button'
+          className='icon-button'
+          onClick={onRemove}
+          title='Remove entity'
+          aria-label='Remove entity'
+        >
+          <BiX />
+        </button>
+      </div>
+      <div ref={rows.list}>
+        {description.fields.map((field, fieldIndex) => (
+          <div key={fieldIndex} className='domain-row domain-field'>
+            <FieldInput
+              id={`input-fieldName-${index}-${fieldIndex}`}
+              value={field.fieldName || ''}
+              text='Field name'
+              placeholder='e.g. firstName'
+              onChange={event => handleFieldNameChange(event, fieldIndex)}
+            />
+            <TypePicker
+              id={`fieldType-${index}-${fieldIndex}`}
+              value={field.classType || ''}
+              onChange={value => handleFieldTypeChange(value, fieldIndex)}
+            />
+            <button
+              type='button'
+              className='icon-button'
+              onClick={() => rows.remove(fieldIndex, handleRemoveField)}
+              title='Remove field'
+              aria-label='Remove field'
+            >
+              <BiTrash />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className='domain-more'>
+        <Button
+          id={`add-field-${index}`}
+          onClick={() => rows.add(handleAddField)}
+        >
+          Add field
+        </Button>
+        <div className='domain-options'>
+          <label
+            className='checkbox-label'
+            htmlFor={`generateRestController-${index}`}
+          >
+            <input
+              type='checkbox'
+              id={`generateRestController-${index}`}
+              className='input-checkbox'
+              checked={!!description.generateRestController}
+              onChange={handleToggleRestController}
+            />
+            REST controller
+          </label>
+          <label
+            className='checkbox-label'
+            htmlFor={`generateFrontendController-${index}`}
+          >
+            <input
+              type='checkbox'
+              id={`generateFrontendController-${index}`}
+              className='input-checkbox'
+              checked={!!description.generateFrontendController}
+              onChange={handleToggleFrontendController}
+            />
+            Web controller
+          </label>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+Entity.propTypes = {
+  description: PropTypes.shape({
+    className: PropTypes.string,
+    fields: PropTypes.arrayOf(
+      PropTypes.shape({
+        fieldName: PropTypes.string,
+        classType: PropTypes.string,
+      })
+    ),
+    generateRestController: PropTypes.bool,
+    generateFrontendController: PropTypes.bool,
+  }).isRequired,
+  index: PropTypes.number.isRequired,
+  hidden: PropTypes.bool.isRequired,
+  onRename: PropTypes.func.isRequired,
+  onRemove: PropTypes.func.isRequired,
+}
+
+function DomainClassForm() {
+  const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
+  const [useLombok, setUseLombok] = useState(() => {
+    return get(values, 'useLombok')
+  })
+
+  const entities = get(values, 'domainClassDescriptions', [])
+  const rows = useRows()
+  const [removing, setRemoving] = useState(null)
+  // An entity that is renamed stays in view until the next search.
+  const [{ query, renamed }, setSearch] = useState({ query: '', renamed: [] })
+  const latest = useRef(values)
+  latest.current = values
+
+  const handleRemoveEntity = index => {
+    // This runs once the entity has folded away, so the values can be newer.
+    const { domainClassDescriptions, associationDescriptions } = latest.current
+    const { className } = domainClassDescriptions[index]
+    dispatchInitializr({ type: 'REMOVE_DOMAIN_CLASS', payload: { index } })
+    // Its relationships go with it, unless another entity has the same name.
+    if (
+      !className ||
+      domainClassDescriptions.some(
+        (item, i) => i !== index && item.className === className
+      )
+    )
+      return
+    dispatchInitializr({
+      type: 'UPDATE',
+      payload: {
+        associationDescriptions: associationDescriptions.filter(
+          ({ firstClassName, secondClassName }) =>
+            firstClassName !== className && secondClassName !== className
+        ),
       },
     })
   }
@@ -96,116 +275,73 @@ function DomainClassForm() {
     })
   }
 
+  const isSearchable = entities.length > 1
+  const text = isSearchable ? query.trim().toLowerCase() : ''
+  const isFound = ({ className }) =>
+    !text ||
+    renamed.includes(className) ||
+    (className || '').toLowerCase().includes(text)
+
   const handleAddDomainClass = () => {
+    // The new entity has no name yet, so a search would hide it.
+    setSearch({ query: '', renamed: [] })
     dispatchInitializr({ type: 'ADD_DOMAIN_CLASS' })
   }
 
   return (
-    <Control text='Entities' icon={<FaShapes />}>
-      <div className='domain-form'>
-        {get(values, 'domainClassDescriptions', []).map(
-          (description, index) => (
-            <div key={`description-${index}`} className='domain-description'>
-              <div className='remove-entity-btn'>
-                <Button
-                  onClick={() => handleRemoveEntity(index)}
-                  title='Remove Entity'
-                  aria-label='Remove Entity'
-                >
-                  <GrClose />
-                </Button>
-              </div>
-              <FieldInput
-                id={`input-domainClassName-${index}`}
-                value={description.className || ''}
-                text='Name'
-                placeholder='e.g User'
-                onChange={event => handleClassNameChange(event, index)}
-              />
-              <div>
-                {description.fields.map((field, fieldIndex) => (
-                  <div key={fieldIndex} className='domain-field'>
-                    <FieldInput
-                      id={`input-fieldName-${index}-${fieldIndex}`}
-                      value={field.fieldName || ''}
-                      text='Field Name'
-                      placeholder={'e.g firstName'}
-                      onChange={event =>
-                        handleFieldNameChange(event, index, fieldIndex)
-                      }
-                    />
-                    <select
-                      name={`fieldType-${fieldIndex}`}
-                      value={field.classType || ''}
-                      onChange={event =>
-                        handleFieldTypeChange(event, index, fieldIndex)
-                      }
-                    >
-                      {options.map(group => (
-                        <optgroup key={group.type} label={group.type}>
-                          {group.values.map(value => (
-                            <option key={value.value} value={value.value}>
-                              {value.label}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                    <a
-                      href='/'
-                      onClick={event => {
-                        event.preventDefault()
-                        handleRemoveField(index, fieldIndex)
-                      }}
-                      key={`remove-field-${index}-${fieldIndex}`}
-                      className='remove-field-btn'
-                      title='Remove Field'
-                    >
-                      <BiTrash />
-                    </a>
-                  </div>
-                ))}
-                <div className='add-field-btn'>
-                  <Button
-                    id={`add-field-${index}`}
-                    variant='primary'
-                    onClick={() => handleAddField(index)}
-                  >
-                    <BiPlus />
-                  </Button>
-                </div>
-                <div>
-                  <input
-                    type='checkbox'
-                    id={`generateRestController-${index}`}
-                    className={'input-checkbox'}
-                    checked={!!description.generateRestController}
-                    onChange={event => handleToggleRestController(event, index)}
-                  />
-                  <label htmlFor={`generateRestController-${index}`}>
-                    REST Controller
-                  </label>
-                </div>
-                <div>
-                  <input
-                    type='checkbox'
-                    id={`generateFrontendController-${index}`}
-                    className={'input-checkbox'}
-                    checked={!!description.generateFrontendController}
-                    onChange={event =>
-                      handleToggleFrontendController(event, index)
-                    }
-                  />
-                  <label htmlFor={`generateFrontendController-${index}`}>
-                    Web Controller
-                  </label>
-                </div>
-              </div>
-            </div>
-          )
-        )}
-        {get(values, 'domainClassDescriptions', []).length > 0 && (
-          <div>
+    <Control
+      text='Entities'
+      action={
+        isSearchable && (
+          <div className='search'>
+            <BiSearch />
+            <input
+              type='search'
+              id='search-entities'
+              className='input'
+              aria-label='Search entities by name'
+              placeholder='Search by name'
+              value={query}
+              onChange={event =>
+                setSearch({ query: event.target.value, renamed: [] })
+              }
+              onKeyDown={event => {
+                // Enter would generate the project.
+                if (event.key === 'Enter') event.preventDefault()
+              }}
+            />
+          </div>
+        )
+      }
+    >
+      <p className='page-note search-note' role='status'>
+        {!entities.some(isFound) &&
+          text &&
+          `No entity has “${query.trim()}” in its name.`}
+      </p>
+      <div ref={rows.list}>
+        {entities.map((description, index) => (
+          <Entity
+            key={`description-${index}`}
+            description={description}
+            index={index}
+            hidden={!isFound(description)}
+            onRename={name =>
+              text && setSearch({ query, renamed: [...renamed, name] })
+            }
+            onRemove={() => setRemoving(index)}
+          />
+        ))}
+      </div>
+      <div className='domain-footer'>
+        <Button
+          id='add-domain-class'
+          onClick={() => rows.add(handleAddDomainClass)}
+        >
+          Add entity
+        </Button>
+        {entities.length > 0 && (
+          <label className='checkbox-label' htmlFor='use-lombok-checkbox'>
             <input
               type='checkbox'
               id='use-lombok-checkbox'
@@ -213,17 +349,22 @@ function DomainClassForm() {
               checked={useLombok}
               onChange={handleToggleLombok}
             />
-            <label htmlFor='use-lombok-checkbox'>Use Lombok</label>
-          </div>
+            Use Lombok
+          </label>
         )}
-
-        <Button id='add-domain-class' onClick={handleAddDomainClass}>
-          <div className='add-domain-btn'>
-            <BiPlusCircle />
-            New Entity
-          </div>
-        </Button>
       </div>
+      {entities[removing] && (
+        <ConfirmDialog
+          title={`Remove ${entities[removing].className || 'this entity'}?`}
+          text={describeLoss(
+            entities[removing],
+            get(values, 'associationDescriptions', [])
+          )}
+          action='Remove'
+          onConfirm={() => rows.remove(removing, handleRemoveEntity)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </Control>
   )
 }

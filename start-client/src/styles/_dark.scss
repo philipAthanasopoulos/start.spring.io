@@ -35,31 +35,8 @@ body.dark {
     background: linear-gradient($dark-border, $dark-border) no-repeat center/1px
       100%;
   }
-  hr.divider,
-  .dependency-header {
+  hr.divider {
     border-color: $dark-border;
-  }
-  .radio {
-    color: $dark-color;
-    .caret {
-      background: $dark-background;
-      border-color: $dark-color;
-    }
-    &:hover {
-      .caret {
-        border-color: $dark-primary;
-      }
-    }
-    &.checked {
-      color: $dark-primary;
-      .caret {
-        border-color: $dark-primary;
-        background: $dark-primary;
-      }
-    }
-  }
-  .actions .actions-container {
-    background: linear-gradient(to left, $dark-background-secondary 0%, rgba(28, 92, 62, 0.73) 50%, $dark-background-secondary 100%);
   }
   #side-left a {
     color: $dark-color;
@@ -72,44 +49,11 @@ body.dark {
   .hamburger-inner::after {
     background: white;
   }
-  a.button,
-  button.button {
-    background: $dark-background;
-    border: 1px dashed $dark-primary;
-    color: $dark-color;
-    padding: 10px 15px;
-    border-radius: 8px;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    flex-shrink: 0;
-
-    &:hover {
-      color: $dark-background;
-      background: $dark-color;
-      border-color: $dark-color;
-    }
-  }
-
   a.button.inverse.active,
   button.button.inverse.active {
     color: $dark-background;
     background: $dark-color;
     border-color: $dark-color;
-  }
-  .input {
-    background: $dark-background;
-    border-color: $dark-color;
-    color: $dark-color;
-    &:focus {
-      border-color: $dark-primary;
-    }
-    &::selection {
-      color: $dark-color;
-      background: #80ea6e;
-    }
   }
   .explorer {
     background: $dark-background;
@@ -122,9 +66,6 @@ body.dark {
   #side-left a:hover {
     color: $dark-color;
     opacity: 0.8;
-  }
-  .explorer-actions {
-    background: $dark-background-secondary;
   }
   .explorer-ul .file,
   .explorer-ul .folder {
@@ -171,15 +112,8 @@ body.dark {
       color: lighten($dark-background, 0.6);
     }
   }
-  ul.dependencies-list li div.disabled strong {
-    color: rgba($dark-color, 0.5);
-  }
-  .dialog-dependencies ul li a.dependency span.group,
-  ul.dependencies-list li div span.group {
+  .dialog-dependencies ul li a.dependency span.group {
     color: $dark-background;
-  }
-  ul.dependencies-list li {
-    border-color: $dark-border;
   }
   .explorer-ul .file .icon,
   .explorer-ul .folder .icon {
@@ -338,12 +272,10 @@ body.dark {
     border: 2px solid #d60000;
   }
 
-  .radio,
   .hamburger,
   #side-left a,
   .explorer-ul .file,
   .explorer-ul .folder,
-  ul.dependencies-list li a,
   #side-left .navigation-item {
     &:focus {
       outline: 1px dotted $dark-border;
@@ -352,13 +284,6 @@ body.dark {
   .explorer-ul .file.disabled,
   .explorer-ul .folder.disabled {
     outline: none;
-  }
-
-  a.button,
-  button.button {
-    &:focus {
-      box-shadow: 0 0 0 4px lighten($dark-border, 4);
-    }
   }
 
   .explorer-select {
@@ -387,7 +312,6 @@ body.dark {
   }
   .dialog-dependencies ul li.group-title span,
   .dialog-dependencies ul li a.dependency.selected,
-  ul.dependencies-list li div span.group,
   .dialog-dependencies ul li a.dependency span.group {
     background: $dark-primary;
   }
@@ -396,8 +320,7 @@ body.dark {
   }
   .dialog-dependencies ul li a.dependency.disabled span.group,
   .dialog-dependencies ul li a.dependency.disabled:hover span.group,
-  .dialog-dependencies ul li a.dependency.disabled.selected span.group,
-  ul.dependencies-list li div.disabled span.group {
+  .dialog-dependencies ul li a.dependency.disabled.selected span.group {
     background: rgba($dark-color, 0.3);
     color: rgba($dark-background, 0.7) !important;
   }
@@ -435,80 +358,5 @@ body.dark {
   .modal-action {
     background: $dark-background;
     border-top: 1px solid $dark-border;
-  }
-}
-
-//Select and Option
-select {
-  border-color: $dark-placeholder;
-  background-color: $dark-background-secondary;
-  color: white;
-  padding: 0.5rem;
-  font-size: $spring-font-size - 1;
-  &:focus {
-    box-shadow: 0 0 0 4px lighten($dark-border, 4);
-    outline: none;
-  }
-  &:hover {
-    background: lighten($dark-background, 5%);
-  }
-}
-
-option {
-  background: $dark-background;
-  color: $dark-color;
-  padding: 0.5rem;
-  &:hover {
-    background: lighten($dark-background, 5%);
-  }
-}
-
-//Checkbox
-.input-checkbox {
-  background: $dark-background;
-  border: 2px solid $dark-color;
-  color: $light-color;
-  border-radius: 20px;
-  width: 1.4em;
-  height: 1.4em;
-  appearance: none;
-  display: inline-block;
-  vertical-align: middle;
-  position: relative;
-  margin: 0.5em;
-  margin-left: 0;
-  transition: border-color 0.15s, background 0.15s;
-
-  &:checked {
-    background: $dark-primary;
-    border-color: $dark-primary;
-
-    &::after {
-      content: '';
-      display: block;
-      position: absolute;
-      left: 0.32em;
-      top: 0.1em;
-      width: 0.3em;
-      height: 0.6em;
-      border: solid $light-color;
-      border-width: 0 0.18em 0.18em 0;
-      transform: rotate(45deg);
-    }
-  }
-
-  &:focus {
-    outline: none;
-  }
-
-  &:hover {
-    border-color: $dark-primary;
-  }
-
-  &:disabled {
-    background: $dark-background;
-    border-color: rgba($dark-color, 0.5);
-    cursor: not-allowed;
-    opacity: 0.5;
   }
 }

@@ -50,7 +50,7 @@ function Popover({ shareUrl, open, onClose }) {
     }, 1000)
   }
 
-  const urlToShare = `${windowsUtils.origin}/#!${shareUrl}`
+  const urlToShare = `${windowsUtils.origin}/#/app?${shareUrl}`
   return (
     <TransitionGroup component={null}>
       {open && (

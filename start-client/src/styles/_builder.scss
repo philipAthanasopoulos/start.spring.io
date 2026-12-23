@@ -1,0 +1,1921 @@
+// The builder at #/app. Everything on it hangs from the same few measures:
+// one left edge (--gutter), one label column (--label), one control height.
+
+$control: 44px;
+$top: 81px; // logo row; the first row of every tab starts level with the menu
+$foot: 73px; // social links and action bar share one line
+$radius: 4px;
+$narrow: 1000px;
+$phone: 640px;
+
+body {
+  --ink: #0d2f2b;
+  --muted: #4a6b62;
+  --line: #b3d4bc;
+  --edge: #6f9384;
+  --surface: #fff;
+  --tint: #e9f5ea;
+  --danger: #c62828;
+  --focus: #0d2f2b;
+  --gutter: 48px;
+  --label: 160px;
+}
+
+body.dark {
+  --ink: #e9f5ea;
+  --muted: #9dbfae;
+  --line: #2f5a50;
+  --surface: #0d2f2b;
+  --tint: #17443b;
+  --danger: #ff8a80;
+  --focus: #33ff66;
+}
+
+// Controls
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+a.button,
+button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: $control;
+  margin: 0;
+  padding: 0 20px;
+  border: 1px solid var(--edge);
+  border-radius: $radius;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: $spring-font-family;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    background: var(--tint);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .button-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    outline: none;
+  }
+
+  .secondary {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  svg {
+    display: block;
+    font-size: 18px;
+  }
+
+  // The one folded corner on the page, as on the landing page.
+  &.primary {
+    border: 0;
+    border-radius: 0;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+    background: $dark-primary;
+    color: $dark-background;
+
+    .secondary {
+      color: inherit;
+    }
+
+    &:hover {
+      clip-path: polygon(
+        0 0,
+        calc(100% - 20px) 0,
+        100% 20px,
+        100% 100%,
+        0 100%
+      );
+      background: #7dff9d;
+    }
+
+    // The clipped corner would cut off an outer ring.
+    &:focus-visible {
+      outline-color: $dark-background;
+      outline-offset: -6px;
+    }
+  }
+}
+
+.icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: $control;
+  height: $control;
+  padding: 0;
+  border: 0;
+  border-radius: $radius;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    background: var(--tint);
+    color: var(--danger);
+  }
+}
+
+.input,
+select,
+.type-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: $control;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: $radius;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: $spring-font-family;
+  font-size: 15px;
+  font-weight: 400;
+  @include focus-ring;
+
+  &:focus-visible {
+    outline-width: 2px;
+    outline-offset: -1px;
+  }
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1; // Firefox
+}
+
+select,
+.type-button {
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236f9384' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+option,
+optgroup {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.group-radio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.radio {
+  position: relative;
+  cursor: pointer;
+
+  // The browser's own button lies unseen over the box, and keeps the keys.
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+
+  .radio-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-width: 60px;
+    height: $control;
+    padding: 0 14px;
+    border: 1px solid var(--edge);
+    border-radius: $radius;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  &:hover .radio-content {
+    background: var(--tint);
+  }
+
+  input:checked + .radio-content {
+    border-color: var(--focus);
+    box-shadow: inset 0 0 0 1px var(--focus);
+    background: var(--tint);
+  }
+
+  input:focus-visible + .radio-content {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  // Not available yet
+  &:has(input:disabled) {
+    cursor: default;
+
+    .radio-content {
+      border-style: dashed;
+      background: none;
+      color: var(--muted);
+    }
+
+    svg {
+      opacity: 0.7;
+    }
+  }
+
+  &.err {
+    cursor: not-allowed;
+
+    .radio-content {
+      border-color: var(--danger);
+      background: none;
+      color: var(--danger);
+    }
+  }
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: $control;
+  color: var(--ink);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.input-checkbox {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: $dark-primary;
+  cursor: pointer;
+  @include focus-ring;
+}
+
+body.dark .input-checkbox {
+  color-scheme: dark;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba($dark-primary, 0.18);
+  color: $dark-primary;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+// A question before something is removed
+
+.confirm {
+  box-sizing: border-box;
+  width: min(420px, 100vw - 2 * var(--gutter));
+  padding: 24px;
+  border: 1px solid var(--edge);
+  border-radius: $radius;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  color: var(--ink);
+
+  &::backdrop {
+    background: rgba(13, 47, 43, 0.6);
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0 0 24px;
+    color: var(--muted);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 12px;
+}
+
+button.button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+
+  &:hover {
+    filter: brightness(1.1);
+  }
+}
+
+// Menu
+
+.navbar {
+  z-index: 100;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 260px;
+  height: 100vh;
+  border-right: 1px solid #2f5a50;
+  background: $dark-background;
+  color: #e9f5ea;
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    height: $top;
+    padding: 0 24px;
+    border-bottom: 1px solid #2f5a50;
+
+    h1 {
+      margin: 0;
+      color: inherit;
+      font-size: 22px;
+      font-weight: 600;
+    }
+  }
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 3px solid $dark-primary;
+    outline-offset: -3px;
+  }
+
+  ul {
+    z-index: 0; // keeps the marker behind the text but above the bar
+    position: relative;
+    flex: 1;
+    margin: 0;
+    padding: 20px 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  li + li {
+    margin-top: 4px;
+  }
+
+  li button {
+    display: grid;
+    grid-template-columns: 20px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    height: $control;
+    padding: 0 24px;
+    border: 0;
+    background: none;
+    color: #9dbfae;
+    font-family: $spring-font-family;
+    font-size: 16px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    &:hover {
+      color: #e9f5ea;
+    }
+  }
+
+  li {
+    position: relative;
+  }
+
+  li.selected button {
+    color: $dark-primary;
+  }
+
+  .navbar-marker {
+    z-index: -1;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #17443b;
+    box-shadow: inset -3px 0 $dark-primary;
+  }
+}
+
+.media-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: $foot;
+  padding: 0 14px;
+  border-top: 1px solid #2f5a50;
+
+  a,
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $control;
+    height: $control;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #9dbfae;
+    cursor: pointer;
+
+    &:hover {
+      color: $dark-primary;
+    }
+  }
+}
+
+.theme-button {
+  margin-left: auto;
+}
+
+// Page
+
+#main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  color: var(--ink);
+
+  > .form {
+    flex: 1;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: calc(880px + 2 * var(--gutter));
+    padding: 18px var(--gutter) 48px;
+  }
+}
+
+.actions {
+  z-index: 3;
+  position: sticky;
+  bottom: 0;
+
+  .actions-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    height: $foot;
+    padding: 0 var(--gutter);
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+}
+
+.page-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: $control;
+  margin: 0 0 39px;
+
+  h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+}
+
+.page-note {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+// Label and control side by side
+
+.control-inline {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  align-items: start;
+
+  & + & {
+    margin-top: 12px;
+  }
+
+  > label,
+  .field-label {
+    display: flex;
+    align-items: center;
+    min-height: $control;
+    padding-right: 16px;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .input {
+    max-width: 480px;
+  }
+}
+
+.fields-group + .fields-group {
+  margin-top: 32px;
+}
+
+.control-error {
+  margin-left: var(--label);
+  color: var(--danger);
+
+  p {
+    margin: 0;
+  }
+}
+
+// Project. A folded sheet beside the form shows what it makes.
+
+.project-preview {
+  display: none;
+  color: #0d2f2b;
+
+  section {
+    padding: 20px 18px;
+    background: #e9f5ea;
+    transform-origin: top;
+  }
+
+  section + section {
+    background: #cbe4d1;
+  }
+
+  h3 {
+    margin: 0 0 12px;
+    font-size: 17px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  pre {
+    margin: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .form:has(.project-preview),
+  .form:has(.mcp-stage) {
+    max-width: calc(1240px + 2 * var(--gutter)) !important;
+  }
+
+  .project {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 48px;
+    align-items: start;
+
+    @media (max-width: 1400px) {
+      --label: 120px;
+
+      gap: 32px;
+    }
+  }
+
+  .project-preview {
+    display: block;
+  }
+}
+
+// Infrastructure. Choices with a logo; the ones that come later are dashed,
+// like relationships that are not finished.
+
+.infrastructure-options {
+  display: grid;
+  gap: 8px;
+}
+
+.box-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 8px;
+}
+
+.box-option .radio-content {
+  justify-content: flex-start;
+  gap: 12px;
+  height: 56px;
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+body.dark .box-option svg {
+  filter: brightness(1.2);
+}
+
+.field-label .badge {
+  margin-left: 8px;
+  background: var(--tint);
+  color: var(--ink);
+}
+
+.project-preview.is-needed {
+  // The sheet stays light in the dark theme, and so do the controls on it.
+  --ink: #0d2f2b;
+  --edge: #6f9384;
+  --surface: #e9f5ea;
+  --tint: #cbe4d1;
+  --focus: #0d2f2b;
+
+  display: block;
+  max-width: 640px;
+  margin-top: 40px;
+
+  p {
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  p:last-child {
+    margin: 0;
+  }
+
+  .button {
+    margin-top: 16px;
+  }
+
+  @media (min-width: 1280px) {
+    margin-top: 0;
+  }
+}
+
+// Entities, with the relationships between them beside or below
+
+.halves {
+  display: grid;
+  gap: 48px;
+}
+
+@media (min-width: 1280px) {
+  .form:has(.halves) {
+    max-width: calc(1240px + 2 * var(--gutter)) !important;
+  }
+
+  .halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+
+    // Stays in view next to a long list of entities.
+    > :last-child {
+      position: sticky;
+      top: 18px;
+      box-sizing: border-box;
+      max-height: calc(100vh - #{$foot} - 18px);
+      margin: 0 -6px;
+      padding: 0 6px 18px;
+      overflow-y: auto;
+    }
+  }
+}
+
+.search {
+  position: relative;
+  width: min(240px, 100%);
+
+  svg {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 20px;
+    height: 20px;
+    fill: var(--muted);
+    pointer-events: none;
+  }
+
+  .input {
+    padding-left: 40px;
+  }
+
+  // The cross that empties the field, in the colors of the page.
+  ::-webkit-search-cancel-button {
+    width: 20px;
+    height: 20px;
+    background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E");
+    appearance: none;
+    cursor: pointer;
+  }
+}
+
+.search-note:not(:empty) {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.domain-description[hidden] {
+  display: none;
+}
+
+.domain-description {
+  margin-bottom: 20px;
+  padding: 16px 16px 12px 24px;
+  border: 1px solid var(--line);
+  border-radius: $radius;
+
+  .domain-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 156px $control;
+    align-items: center;
+    gap: 0 8px;
+    margin-bottom: 12px;
+  }
+
+  .control-inline {
+    display: contents;
+
+    label {
+      grid-column: 1 / -1;
+      min-height: 32px;
+    }
+
+    .input {
+      max-width: none;
+    }
+  }
+
+  .domain-name {
+    .input {
+      grid-column: 1 / 3;
+      font-weight: 600;
+    }
+
+    .icon-button {
+      font-size: 28px;
+    }
+  }
+
+  // The type panel is placed by the row, so it always fits the card.
+  .domain-field {
+    position: relative;
+  }
+
+  .type-panel {
+    right: 52px;
+    width: min(500px, 100% - 52px);
+  }
+
+  // "Field name" heads the column once; screen readers still get every label.
+  .domain-field + .domain-field label {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .domain-more,
+  .domain-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 24px;
+  }
+}
+
+// Field type. All types are in view at once, grouped by what they hold.
+
+.type-picker {
+  min-width: 0;
+}
+
+.type-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  svg {
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 18px;
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--ink);
+  }
+}
+
+.type-panel {
+  z-index: 10;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  box-sizing: border-box;
+  width: 500px;
+  max-height: var(--room);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--edge);
+  border-radius: $radius;
+  outline: none;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  color: var(--ink);
+  transform-origin: top;
+
+  &.up {
+    top: auto;
+    bottom: calc(100% + 6px);
+    transform-origin: bottom;
+  }
+}
+
+.type-group {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+
+  & + & {
+    margin-top: 8px;
+  }
+}
+
+.type-group-name {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 36px;
+}
+
+.type-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.type-option {
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: $radius;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 34px;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--edge);
+    background: var(--tint);
+  }
+
+  &[aria-selected='true'] {
+    background: $dark-primary;
+    color: $dark-background;
+  }
+
+  &.active[aria-selected='true'] {
+    border-color: var(--ink);
+  }
+}
+
+.type-hint {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.domain-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+// Relationships. Each row is a small piece of the diagram: two entities and
+// the line between them. The line is dashed until everything is chosen.
+
+.association-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr) $control;
+  align-items: center;
+  margin-bottom: 12px;
+
+  .icon-button {
+    margin-left: 8px;
+  }
+}
+
+.association-entity {
+  padding: 0 24px 0 12px;
+  border-style: dashed;
+  background-position: right 9px center;
+
+  .is-complete & {
+    border-color: var(--ink);
+    border-style: solid;
+    background-color: var(--tint);
+    font-weight: 600;
+  }
+}
+
+.association-link {
+  display: flex;
+  align-items: center;
+
+  select {
+    flex: 0 0 114px;
+    padding: 0 16px 0 4px;
+    border-color: transparent;
+    background-color: transparent;
+    background-position: right 2px center;
+    background-size: 10px;
+    font-size: 14px;
+    text-align: center;
+    text-align-last: center;
+
+    &:hover {
+      background-color: var(--tint);
+    }
+  }
+}
+
+.association-end {
+  position: relative;
+  flex: 1;
+  height: 20px;
+  margin-top: -20px;
+  border-bottom: 2px dashed var(--edge);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+
+  // The star of this font is small and sits high.
+  &.is-many {
+    font-size: 24px;
+    line-height: 27px;
+  }
+
+  .is-complete & {
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .is-complete &.has-arrow::after {
+    content: '';
+    position: absolute;
+    bottom: -6px;
+    width: 9px;
+    height: 10px;
+    background: var(--ink);
+  }
+
+  &:first-child::after {
+    left: 0;
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  }
+
+  &:last-child::after {
+    right: 0;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+}
+
+#add-association {
+  margin-top: 8px;
+}
+
+// Dependencies, one after the other with the button behind them
+
+.dependencies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  ul {
+    display: contents;
+    list-style: none;
+  }
+}
+
+.dependency {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: $control;
+  padding-left: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: $radius;
+  background: var(--tint);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  .icon-button {
+    width: 38px;
+    height: 42px;
+
+    &:focus-visible {
+      outline-offset: -3px;
+    }
+  }
+
+  &.is-invalid {
+    border-color: var(--danger);
+    background: none;
+    color: var(--danger);
+  }
+}
+
+.dependency-warning {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  color: var(--danger);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+// Diagram
+
+.form:has(.diagram) {
+  max-width: none !important; // diagrams can use the whole width
+}
+
+.diagram {
+  overflow-x: auto;
+
+  svg {
+    display: block;
+  }
+
+  g {
+    transition: opacity 0.18s ease-out;
+  }
+}
+
+.diagram-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.export {
+  position: relative;
+}
+
+.export-panel {
+  --room: 80vh;
+
+  width: 340px;
+  padding: 12px;
+}
+
+.export-group {
+  & + & {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .type-group-name {
+    display: block;
+    padding: 0 12px;
+  }
+}
+
+.export-option {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  height: $control;
+  padding: 0 12px;
+  border: 0;
+  border-radius: $radius;
+  background: none;
+  color: var(--ink);
+  font-family: $spring-font-family;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  @include focus-ring;
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  &:hover {
+    background: var(--tint);
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
+.diagram-note {
+  margin-top: 28px;
+}
+
+// MCP. A chat with an assistant, which goes to a tool of the class and returns
+// with the answer. Paper on a dark table, as on the landing page.
+
+.mcp-entities {
+  margin-top: 28px;
+}
+
+.mcp-note {
+  text-wrap: balance;
+
+  .mcp-entities + & {
+    margin-top: 12px;
+  }
+}
+
+.mcp-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 380px);
+  align-items: start;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 520px;
+  margin-top: 28px;
+  padding: 40px;
+  border: 1px solid var(--line);
+  border-radius: $radius;
+  background: #0d2f2b;
+  color: #0d2f2b;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  ul {
+    margin: 0;
+    padding: 12px 0;
+    list-style: none;
+  }
+}
+
+.mcp-class {
+  background: #7dfb99;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+
+  h3 {
+    padding: 15px 16px;
+    background: #e9f5ea;
+    text-align: center;
+  }
+
+  .mcp-fields {
+    padding-inline: 16px;
+    line-height: 28px;
+
+    span {
+      opacity: 0.72;
+    }
+  }
+
+  .mcp-tools {
+    border-top: 2px solid #0d2f2b;
+  }
+
+  button {
+    display: block;
+    width: 100%;
+    min-height: $control;
+    margin: 0;
+    padding: 8px 16px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(13, 47, 43, 0.12);
+    }
+
+    &[aria-pressed='true'] {
+      background: #e9f5ea;
+    }
+
+    &:focus-visible {
+      outline: 3px solid #0d2f2b;
+      outline-offset: -5px;
+    }
+  }
+}
+
+.mcp-chat {
+  display: flex;
+  flex-direction: column;
+  height: 440px;
+  background: #e9f5ea;
+
+  h3 {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 18px;
+    background: #cbe4d1;
+  }
+
+  p,
+  pre {
+    margin: 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  table {
+    width: 100%;
+    margin: 8px 0 0;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  th,
+  td {
+    padding: 6px 12px 6px 0;
+    border-top: 1px solid #a3c9ae;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    border-top: 0;
+    font-weight: 600;
+  }
+
+  caption {
+    caption-side: bottom;
+    padding: 8px 0 0;
+    color: #3c5c53;
+    text-align: left;
+    font-size: 13px;
+  }
+}
+
+.mcp-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+  padding: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// The square corner points at who is talking.
+.mcp-message {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 16px 16px 16px 3px;
+  background: #cbe4d1;
+  font-size: 15px;
+
+  &.is-mine {
+    align-self: flex-end;
+    border-radius: 16px 16px 3px 16px;
+    background: #0d2f2b;
+    color: #e9f5ea;
+  }
+
+  // Requests that follow start a little lower.
+  * + &.is-mine {
+    margin-top: 12px;
+  }
+
+  &.is-typing {
+    display: flex;
+    gap: 5px;
+    padding: 15px 14px;
+
+    span {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0d2f2b;
+    }
+  }
+}
+
+.mcp-call {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  max-width: 88%;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid #6f9384;
+
+  span {
+    display: block;
+    margin-bottom: 2px;
+    color: #3c5c53;
+    font-size: 13px;
+  }
+}
+
+.mcp-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  path {
+    fill: none;
+    stroke: #33ff66;
+    stroke-width: 1.5;
+    opacity: 0.45;
+  }
+}
+
+.mcp-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e9f5ea;
+  offset-rotate: 0deg;
+  opacity: 0; // only shown on its way
+  pointer-events: none;
+}
+
+// Dialogs reuse the controls above but keep their own frame.
+
+.dialog-dependencies {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  box-shadow: 0 0 0 100vmax rgba(13, 47, 43, 0.6); // dims the page around it
+
+  .control-input .input {
+    border: 0;
+    padding: 0 16px;
+    padding-right: 220px;
+    outline: none;
+  }
+}
+
+.popup-share .popop-share-container {
+  border: 1px solid var(--edge);
+}
+
+// Tablet and phone: the menu becomes a bar on top
+
+@media (max-width: $narrow) {
+  $bar: 105px;
+
+  body {
+    --gutter: 24px;
+  }
+
+  .navbar {
+    position: fixed;
+    right: 0;
+    left: 0;
+    width: auto;
+    height: $bar;
+    border-right: 0;
+    border-bottom: 1px solid #2f5a50;
+
+    .logo {
+      height: 60px;
+      padding: 0 var(--gutter);
+      border-bottom: 0;
+    }
+
+    ul {
+      display: flex;
+      gap: 4px;
+      padding: 0 calc(var(--gutter) - 12px);
+      overflow: auto hidden;
+      scrollbar-width: none;
+    }
+
+    li + li {
+      margin-top: 0;
+    }
+
+    li button {
+      display: flex;
+      gap: 8px;
+      padding: 0 12px;
+      font-size: 15px;
+      white-space: nowrap;
+
+      svg {
+        display: none;
+      }
+    }
+
+    .navbar-marker {
+      background: none;
+      box-shadow: inset 0 -3px $dark-primary;
+    }
+  }
+
+  .media-container {
+    position: absolute;
+    top: 0;
+    right: calc(var(--gutter) - 10px);
+    height: 60px;
+    padding: 0;
+    border: 0;
+  }
+
+  #main {
+    box-sizing: border-box;
+    padding-top: $bar;
+  }
+
+  .page-title {
+    margin-bottom: 20px;
+  }
+
+  // Below the bar, except on phones where it covers the page.
+  .dialog-dependencies {
+    top: $bar + 16px;
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .mcp-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 96px;
+  }
+}
+
+@media (max-width: 767px) {
+  .dialog-dependencies {
+    z-index: 501;
+    inset: 0;
+    border: 0;
+
+    .control-input .input {
+      padding-right: 45px;
+    }
+  }
+}
+
+@media (max-width: $phone) {
+  body {
+    --gutter: 16px;
+    --label: 0px;
+  }
+
+  .page-title:has(.diagram-actions) {
+    flex-wrap: wrap;
+  }
+
+  .diagram-actions {
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .control-inline {
+    grid-template-columns: minmax(0, 1fr);
+
+    > label,
+    .field-label {
+      min-height: 32px;
+    }
+
+    .input {
+      max-width: none;
+    }
+  }
+
+  .box-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .domain-description {
+    padding: 12px 8px 12px 16px;
+
+    .domain-row {
+      grid-template-columns: minmax(0, 1fr) 112px $control;
+    }
+  }
+
+  .type-button svg {
+    display: none;
+  }
+
+  // Slides up from the bottom edge, over the action bar.
+  .type-panel,
+  .type-panel.up {
+    z-index: 110;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 85vh;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.3);
+    transform-origin: bottom;
+  }
+
+  .type-group {
+    grid-template-columns: minmax(0, 1fr);
+
+    & + & {
+      margin-top: 4px;
+    }
+  }
+
+  .type-group-name {
+    line-height: 26px;
+  }
+
+  .type-option {
+    height: 40px;
+    padding: 0 12px;
+    line-height: 38px;
+  }
+
+  // One above the other, with the line going down.
+  .association-row {
+    grid-template-columns: minmax(0, 1fr) $control;
+    margin-bottom: 24px;
+
+    .icon-button {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+
+  .association-entity {
+    grid-column: 1;
+  }
+
+  .association-link {
+    position: relative;
+    grid-column: 1;
+    height: 72px;
+    padding-left: 56px;
+
+    select {
+      text-align: left;
+      text-align-last: left;
+    }
+  }
+
+  .association-end {
+    position: absolute;
+    left: 28px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 50%;
+    margin: 0;
+    border-bottom: 0 !important;
+    border-left: 2px dashed var(--edge);
+    line-height: 36px;
+
+    &.is-many {
+      line-height: 46px;
+    }
+
+    .is-complete & {
+      border-left: 2px solid var(--ink);
+    }
+
+    &:first-child {
+      top: 0;
+    }
+
+    &:last-child {
+      bottom: 0;
+    }
+
+    .is-complete &.has-arrow::after {
+      left: -6px;
+      width: 10px;
+      height: 9px;
+    }
+
+    &:first-child::after {
+      top: 0;
+      clip-path: polygon(50% 0, 100% 100%, 0 100%);
+    }
+
+    &:last-child::after {
+      bottom: 0 !important;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+    }
+  }
+
+  .actions .actions-container {
+    gap: 8px;
+
+    .button {
+      flex: 1 1 0;
+      padding: 0 8px;
+    }
+  }
+
+  .mcp-stage {
+    padding: 16px;
+  }
+
+  .popup-share .popop-share-container {
+    margin: 0 var(--gutter);
+  }
+}
+
+// Motion. Paper unfolds from its top edge; everything else only eases.
+// Rows that are added or removed are animated in utils/Rows.js.
+
+@media (prefers-reduced-motion: no-preference) {
+  $ease: 0.18s ease-out;
+
+  .page {
+    transform-origin: top;
+    animation: page-unfold 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  .type-panel {
+    animation: type-unfold 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+
+    &.up {
+      animation-name: type-unfold-up;
+    }
+
+    @media (max-width: $phone) {
+      animation-name: type-slide !important;
+    }
+  }
+
+  // The classes unfold first, then the links are drawn between them.
+  .diagram-box {
+    transform-box: fill-box;
+    transform-origin: top;
+    animation: box-unfold 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+
+  .diagram-link > path {
+    stroke-dasharray: 1;
+    animation: link-draw 0.45s 0.3s ease-in-out backwards;
+  }
+
+  .diagram-ends {
+    animation: appear 0.2s 0.6s ease-out backwards;
+  }
+
+  a.button,
+  button.button,
+  .icon-button,
+  .navbar li button,
+  .media-container a,
+  .media-container button {
+    transition: background-color $ease, color $ease, border-color $ease,
+      box-shadow $ease, clip-path $ease;
+  }
+
+  .input,
+  select,
+  .type-button {
+    transition: border-color $ease;
+  }
+
+  .radio-content {
+    transition: background-color $ease, border-color $ease, box-shadow $ease;
+  }
+
+  .confirm {
+    transform-origin: top;
+    animation: type-unfold 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+
+    &::backdrop {
+      animation: appear 0.2s ease-out;
+    }
+  }
+
+  // A finished line is drawn from the type towards both entities.
+  .is-complete .association-end {
+    animation: line-grow 0.3s ease-out;
+
+    &:first-child {
+      transform-origin: right;
+    }
+
+    &:last-child {
+      transform-origin: left;
+    }
+
+    @media (max-width: $phone) {
+      animation-name: line-grow-down;
+
+      &:first-child {
+        transform-origin: bottom;
+      }
+
+      &:last-child {
+        transform-origin: top;
+      }
+    }
+  }
+
+  // The build file, also when another build tool is chosen.
+  .project-preview section + section {
+    animation: type-unfold 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .mcp-message,
+  .mcp-call {
+    animation: message-in 0.24s ease-out;
+  }
+
+  .mcp-message.is-typing span {
+    animation: typing 1s ease-in-out infinite;
+
+    @for $i from 2 through 3 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{($i - 1) * 0.15}s;
+      }
+    }
+  }
+
+  .mcp-route path {
+    animation: link-draw 0.8s 0.35s cubic-bezier(0.5, 0, 0.3, 1) backwards;
+  }
+
+  .navbar ul {
+    scroll-behavior: smooth;
+  }
+
+  @keyframes message-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes typing {
+    30% {
+      transform: translateY(-4px);
+    }
+
+    60% {
+      transform: none;
+    }
+  }
+
+  @keyframes page-unfold {
+    from {
+      opacity: 0;
+      transform: perspective(1400px) rotateX(-18deg);
+    }
+  }
+
+  @keyframes type-unfold {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(-50deg);
+    }
+  }
+
+  @keyframes type-unfold-up {
+    from {
+      opacity: 0;
+      transform: perspective(900px) rotateX(50deg);
+    }
+  }
+
+  @keyframes type-slide {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes line-grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes line-grow-down {
+    from {
+      transform: scaleY(0);
+    }
+  }
+
+  @keyframes box-unfold {
+    from {
+      opacity: 0;
+      transform: scaleY(0.2);
+    }
+  }
+
+  @keyframes link-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
