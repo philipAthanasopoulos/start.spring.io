@@ -1,3 +1,5 @@
+import { controllers } from '../../common/builder/controllers'
+
 const saved = new Map()
 let reducer
 
@@ -26,10 +28,14 @@ const complete = () =>
   }).values
 
 describe('What is saved in the browser', () => {
-  it('should keep the MCP server, transactions and locking', () => {
+  it('should keep the MCP server, transactions, locking and cloud', () => {
     const id = 'spring-ai-mcp-server'
     const added = reducer(state, { type: 'ADD_DEPENDENCY', payload: { id } })
-    const payload = { transactional: true, locking: 'OPTIMISTIC' }
+    const payload = {
+      transactional: true,
+      locking: 'OPTIMISTIC',
+      cloud: 'AWS',
+    }
     reducer(added, { type: 'UPDATE', payload })
     expect(complete()).toMatchObject({ ...payload, dependencies: [id] })
     reducer(added, { type: 'REMOVE_DEPENDENCY', payload: { id } })
@@ -53,6 +59,60 @@ describe('What is saved in the browser', () => {
     expect(
       select(both, 'SELECT_DATABASE', { database: '' }).values.dependencies
     ).toEqual([])
+  })
+
+  it('should set the controllers for all entities, or for each one', () => {
+    const [rest, web, graphQl] = controllers
+    const go = (from, type, payload) => reducer(from, { type, payload })
+    const read = ({ domainClassDescriptions }) =>
+      domainClassDescriptions.map(entity =>
+        controllers
+          .filter(({ key }) => entity[key])
+          .map(({ text }) => text)
+          .join()
+      )
+    const first = go(state, 'ADD_DOMAIN_CLASS')
+    expect(read(first.values)).toEqual([''])
+    const both = go(first, 'SET_CONTROLLER', { controller: rest, value: true })
+    const all = go(both, 'ADD_DOMAIN_CLASS')
+    expect(read(all.values)).toEqual(['REST', 'REST'])
+    expect(all.values.dependencies).toEqual(['web'])
+    expect(complete().controllersPerEntity).toBe(false)
+
+    const each = go(all, 'SET_CONTROLLERS_PER_ENTITY', { value: true })
+    expect(read(each.values)).toEqual(['REST', 'REST'])
+    expect(complete().controllersPerEntity).toBe(true)
+    const set = (from, controller, value, index) =>
+      go(from, 'SET_CONTROLLER', { controller, value, index })
+    const one = set(set(each, graphQl, true, 1), rest, false, 0)
+    expect(read(one.values)).toEqual(['', 'REST,GraphQL'])
+    expect(one.values.dependencies).toEqual(['web'])
+    expect(set(one, rest, false, 1).values.dependencies).toEqual([])
+    expect(read(go(one, 'ADD_DOMAIN_CLASS').values)[2]).toBe('')
+
+    // What was in use stays, and what someone added is left alone.
+    one.values.dependencies.push(web.dependency)
+    const same = go(one, 'SET_CONTROLLERS_PER_ENTITY', { value: false })
+    expect(read(same.values)).toEqual(['REST,GraphQL', 'REST,GraphQL'])
+    expect(same.values.dependencies).toEqual(['web', 'thymeleaf'])
+    expect(complete().controllersPerEntity).toBe(false)
+  })
+
+  it('should keep the differences of entities that were saved before', () => {
+    const save = (...values) =>
+      saved.set(
+        'domainClassDescriptions',
+        JSON.stringify(
+          values.map(generateRestController => ({
+            fields: [],
+            generateRestController,
+          }))
+        )
+      )
+    save(true, false)
+    expect(complete().controllersPerEntity).toBe(true)
+    save(true, true)
+    expect(complete().controllersPerEntity).toBe(false)
   })
 
   it('should mark the primary key of older entities', () => {

@@ -3,7 +3,7 @@ import querystring from 'querystring'
 import set from 'lodash/set'
 
 import Extend from '../../Extend.json'
-import { getLocking, hasSql } from '../common/builder/databases'
+import { getCloud, getLocking, hasSql } from '../common/builder/databases'
 import { isInRange, parseReleases, parseVersion } from './Version'
 
 const PROPERTIES_MAPPING_URL = {
@@ -304,6 +304,7 @@ export const getProject = function getProject(values, config) {
         hasSql(get(values, 'dependencies', [])) &&
         !!get(values, 'transactional'),
       locking: getLocking(values),
+      cloud: getCloud(values),
       // The API refuses blank rows.
       domainClassDescriptions: entities
         .filter(

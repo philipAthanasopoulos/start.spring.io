@@ -24,6 +24,9 @@ describe('getLanguage', () => {
     expect(getLanguage('index.groovy')).toBe('groovy')
     expect(getLanguage('index.yml')).toBe('yaml')
     expect(getLanguage('index.yaml')).toBe('yaml')
+    expect(getLanguage('main.tf')).toBe('hcl')
+    expect(getLanguage('terraform.tfvars')).toBe('hcl')
+    expect(getLanguage('schema.graphqls')).toBe('graphql')
   })
   it('should not return the extention', () => {
     expect(getLanguage('index.php')).toBe(null)

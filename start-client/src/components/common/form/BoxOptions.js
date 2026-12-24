@@ -1,11 +1,11 @@
 import PropTypes from 'prop-types'
 import React from 'react'
 
-// Choices with a logo. Without `onChange` they are only shown, for later.
+// Choices with a logo. The `hint` tells why one is disabled.
 function BoxOptions({ options, selected, onChange, labelledBy }) {
   return (
     <div className='box-options' role='radiogroup' aria-labelledby={labelledBy}>
-      {options.map(({ key, text, Icon, color }) => {
+      {options.map(({ key, text, Icon, color, disabled, hint }) => {
         const id = `${labelledBy}-${key}`
         return (
           <label key={key} htmlFor={id} className='radio box-option'>
@@ -14,13 +14,14 @@ function BoxOptions({ options, selected, onChange, labelledBy }) {
               type='radio'
               name={labelledBy}
               value={key}
-              checked={!!onChange && selected === key}
-              disabled={!onChange}
+              checked={selected === key}
+              disabled={disabled}
               onChange={() => onChange(key)}
             />
             <span className='radio-content'>
               <Icon size={24} color={color} />
               {text}
+              {hint && <small>{hint}</small>}
             </span>
           </label>
         )
@@ -31,7 +32,6 @@ function BoxOptions({ options, selected, onChange, labelledBy }) {
 
 BoxOptions.defaultProps = {
   selected: null,
-  onChange: null,
 }
 
 BoxOptions.propTypes = {
@@ -41,10 +41,12 @@ BoxOptions.propTypes = {
       text: PropTypes.string.isRequired,
       Icon: PropTypes.elementType.isRequired,
       color: PropTypes.string,
+      disabled: PropTypes.bool,
+      hint: PropTypes.string,
     })
   ).isRequired,
   selected: PropTypes.string,
-  onChange: PropTypes.func,
+  onChange: PropTypes.func.isRequired,
   labelledBy: PropTypes.string.isRequired,
 }
 

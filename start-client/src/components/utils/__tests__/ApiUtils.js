@@ -363,6 +363,7 @@ describe('getProject', () => {
       associationDescriptions: [],
       transactional: false,
       locking: 'NONE',
+      cloud: 'NONE',
       ...project,
     })
   }
@@ -480,6 +481,15 @@ describe('getProject', () => {
     fetch.mockResponseOnce(JSON.stringify({}))
     getProject({ ...values, dependencies: ['web'] }, [])
     expect(getSent()).toMatchObject({ transactional: false, locking: 'NONE' })
+  })
+
+  it('should only send a cloud with a database that it can set up', () => {
+    getProject({ dependencies: ['mysql'], cloud: 'AWS' }, [])
+    expect(getSent().cloud).toBe('AWS')
+    fetch.resetMocks()
+    fetch.mockResponseOnce(JSON.stringify({}))
+    getProject({ dependencies: ['sqlite'], cloud: 'AWS' }, [])
+    expect(getSent().cloud).toBe('NONE')
   })
 
   it('should leave out unfinished relationships', () => {

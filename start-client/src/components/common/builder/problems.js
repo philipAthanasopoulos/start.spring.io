@@ -31,6 +31,19 @@ const takenByLock = {
   PESSIMISTIC: ['Lock', 'Optional', 'Param', 'Query'],
 }
 
+// The types of a GraphQL schema, and what its controllers import.
+const takenByGraphQl = new Set(
+  (
+    'Argument BigDecimal BigInteger Boolean Date Float Instant Int LocalDate ' +
+    'LocalDateTime LocalTime Long Mutation MutationMapping Query ' +
+    'QueryMapping Subscription ZonedDateTime'
+  ).split(' ')
+)
+
+const isGraphQlName = name => /^(?!__)[_A-Za-z]\w*$/.test(name)
+const notForGraphQl =
+  'GraphQL only allows the letters a to z, numbers and underscores.'
+
 const isName = name => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name)
 const notAName = 'Use only letters and numbers, and start with a letter.'
 const inUse = name => `Java or Spring already uses “${name}”. Try another name.`
@@ -47,11 +60,23 @@ const findInName = (entity, others, locking, hasMcp) => {
       : ''
   }
   if (!isName(className)) return notAName
+  const isGraphQl = entity.generateGraphQlController
+  if (isGraphQl && !isGraphQlName(className)) return notForGraphQl
+  // The schema has these types for the entities themselves.
+  const owner = others.find(
+    other =>
+      isGraphQl &&
+      other.generateGraphQlController &&
+      ['Input', 'Key'].some(end => `${other.className}${end}` === className)
+  )
+  if (owner)
+    return `The GraphQL API already uses “${className}” for ${owner.className}.`
   const lower = className.toLowerCase()
   if (
     taken.has(className) ||
     takenByLock[locking].includes(className) ||
     (hasMcp && hasTools(entity) && className === 'Component') ||
+    (isGraphQl && takenByGraphQl.has(className)) ||
     lower === 'id' ||
     // The generated code has a variable with this name in lower case.
     keywords.has(lower) ||
@@ -65,7 +90,8 @@ const findInName = (entity, others, locking, hasMcp) => {
   return ''
 }
 
-const findInField = (field, before, { className, fields }, locking) => {
+const findInField = (field, before, entity, locking) => {
+  const { className, fields } = entity
   const { fieldName, classType } = field
   if (!fieldName)
     return className && field === findKey(fields)
@@ -73,6 +99,8 @@ const findInField = (field, before, { className, fields }, locking) => {
       : ''
   if (!isName(fieldName)) return notAName
   if (keywords.has(fieldName)) return inUse(fieldName)
+  if (entity.generateGraphQlController && !isGraphQlName(fieldName))
+    return notForGraphQl
   if (
     before.some(
       other =>

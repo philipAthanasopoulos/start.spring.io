@@ -704,7 +704,7 @@ button.button.danger {
     transform-origin: top;
   }
 
-  section + section {
+  section:nth-child(even) {
     background: #cbe4d1;
   }
 
@@ -752,6 +752,33 @@ button.button.danger {
   gap: 8px;
 }
 
+.infrastructure-group {
+  & + & {
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
+  }
+
+  h3.field-label {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .page-note {
+    text-wrap: pretty;
+  }
+
+  // The settings of a group have a column for their own names, if it fits.
+  .control-inline {
+    --label: 120px;
+
+    @media (min-width: $wide) and (max-width: 1210px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 .box-options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
@@ -761,7 +788,6 @@ button.button.danger {
 .box-option .radio-content {
   justify-content: flex-start;
   gap: 12px;
-  height: 56px;
 
   svg {
     flex-shrink: 0;
@@ -770,12 +796,6 @@ button.button.danger {
 
 body.dark .box-option svg {
   filter: brightness(1.2);
-}
-
-.field-label .badge {
-  margin-left: 8px;
-  background: var(--tint);
-  color: var(--ink);
 }
 
 .project-preview.is-needed {
@@ -878,6 +898,29 @@ body.dark .box-option svg {
 
   .checkbox-label {
     min-height: 31px;
+  }
+}
+
+// For all entities above the list, or in the card of one
+.domain-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  font-size: 15px;
+
+  > span {
+    color: var(--muted);
+  }
+
+  .checkbox-label {
+    min-height: 40px;
+    font-size: 15px;
+  }
+
+  // Stays in place when the others go.
+  .per-entity {
+    margin-left: auto;
   }
 }
 
@@ -1059,15 +1102,12 @@ body.dark .box-option svg {
   }
 
   .domain-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 20px;
     padding-left: 13px;
+  }
 
-    .checkbox-label {
-      min-height: $row;
-      font-size: 15px;
-    }
+  .domain-note {
+    padding: 4px 13px 12px;
+    font-size: 15px;
   }
 }
 

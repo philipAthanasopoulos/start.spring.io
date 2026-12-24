@@ -18,6 +18,7 @@ import { Button } from '../form'
 import ConfirmDialog from './ConfirmDialog'
 import TypePicker from './TypePicker'
 import findProblems from './problems'
+import { controllers, findLeftOut, isForAll, listNames } from './controllers'
 
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
 
@@ -85,6 +86,49 @@ NameInput.propTypes = {
   problem: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   onEnter: PropTypes.func.isRequired,
+}
+
+// The controllers of one entity, or of all of them.
+function ControllerOptions({ id, options, isOn, onChange, children }) {
+  return (
+    <div
+      className='domain-options'
+      role='group'
+      aria-labelledby={`controllers-${id}`}
+    >
+      <span id={`controllers-${id}`}>Controllers</span>
+      {options.map(controller => (
+        <label
+          key={controller.key}
+          className='checkbox-label'
+          htmlFor={`${controller.key}-${id}`}
+        >
+          <input
+            type='checkbox'
+            id={`${controller.key}-${id}`}
+            className='input-checkbox'
+            checked={isOn(controller.key)}
+            onChange={event => onChange(controller, event.target.checked)}
+          />
+          {controller.text}
+        </label>
+      ))}
+      {children}
+    </div>
+  )
+}
+
+ControllerOptions.defaultProps = {
+  options: controllers,
+  children: null,
+}
+
+ControllerOptions.propTypes = {
+  id: PropTypes.string.isRequired,
+  options: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string })),
+  isOn: PropTypes.func.isRequired,
+  onChange: PropTypes.func.isRequired,
+  children: PropTypes.node,
 }
 
 function Entity({ description, index, problems, hidden, onRename, onRemove }) {
@@ -166,6 +210,7 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
   }
 
   const primaryKey = findKey(description.fields)
+  const leftOut = findLeftOut(description, values)
 
   const handleChooseKey = fieldIndex => {
     dispatchInitializr({
@@ -186,26 +231,6 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
     return isGenerated(field)
       ? 'Primary key, filled in by the database'
       : 'Primary key, which you give to every new record yourself'
-  }
-
-  const handleToggleRestController = event => {
-    dispatchInitializr({
-      type: 'TOGGLE_REST_CONTROLLER',
-      payload: {
-        index,
-        value: event.target.checked,
-      },
-    })
-  }
-
-  const handleToggleFrontendController = event => {
-    dispatchInitializr({
-      type: 'TOGGLE_FRONTEND_CONTROLLER',
-      payload: {
-        index,
-        value: event.target.checked,
-      },
-    })
   }
 
   return (
@@ -287,35 +312,26 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
         <Button id={`add-field-${index}`} onClick={handleEnter}>
           <BiPlus /> Add field
         </Button>
-        <div className='domain-options'>
-          <label
-            className='checkbox-label'
-            htmlFor={`generateRestController-${index}`}
-          >
-            <input
-              type='checkbox'
-              id={`generateRestController-${index}`}
-              className='input-checkbox'
-              checked={!!description.generateRestController}
-              onChange={handleToggleRestController}
-            />
-            REST controller
-          </label>
-          <label
-            className='checkbox-label'
-            htmlFor={`generateFrontendController-${index}`}
-          >
-            <input
-              type='checkbox'
-              id={`generateFrontendController-${index}`}
-              className='input-checkbox'
-              checked={!!description.generateFrontendController}
-              onChange={handleToggleFrontendController}
-            />
-            Web controller
-          </label>
-        </div>
+        {get(values, 'controllersPerEntity') && (
+          <ControllerOptions
+            id={`${index}`}
+            isOn={key => !!description[key]}
+            onChange={(controller, value) =>
+              dispatchInitializr({
+                type: 'SET_CONTROLLER',
+                payload: { controller, value, index },
+              })
+            }
+          />
+        )}
       </div>
+      {leftOut.length > 0 && (
+        <p className='page-note domain-note'>
+          The GraphQL API leaves out the {leftOut.length > 1 ? 'links' : 'link'}{' '}
+          to {listNames(leftOut)}, because{' '}
+          {leftOut.length > 1 ? 'they have' : 'it has'} no GraphQL controller.
+        </p>
+      )}
     </div>
   )
 }
@@ -332,6 +348,7 @@ Entity.propTypes = {
     ),
     generateRestController: PropTypes.bool,
     generateFrontendController: PropTypes.bool,
+    generateGraphQlController: PropTypes.bool,
   }).isRequired,
   index: PropTypes.number.isRequired,
   problems: PropTypes.shape({
@@ -350,6 +367,7 @@ function DomainClassForm() {
   })
 
   const entities = get(values, 'domainClassDescriptions', [])
+  const isPerEntity = !!get(values, 'controllersPerEntity')
   const rows = useRows()
   const [removing, setRemoving] = useState(null)
   // An entity that is renamed stays in view until the next search.
@@ -466,6 +484,38 @@ function DomainClassForm() {
           </button>
         )}
       </div>
+      {entities.length > 0 && (
+        <ControllerOptions
+          id='all'
+          options={isPerEntity ? [] : controllers}
+          isOn={key => isForAll(entities, key)}
+          onChange={(controller, value) =>
+            dispatchInitializr({
+              type: 'SET_CONTROLLER',
+              payload: { controller, value },
+            })
+          }
+        >
+          <label
+            className='checkbox-label per-entity'
+            htmlFor='controllers-per-entity'
+          >
+            <input
+              type='checkbox'
+              id='controllers-per-entity'
+              className='input-checkbox'
+              checked={isPerEntity}
+              onChange={event =>
+                dispatchInitializr({
+                  type: 'SET_CONTROLLERS_PER_ENTITY',
+                  payload: { value: event.target.checked },
+                })
+              }
+            />
+            Choose per entity
+          </label>
+        </ControllerOptions>
+      )}
       {entities.length === 0 && (
         <p className='page-note'>
           An entity is something your app keeps, like a customer or an order.

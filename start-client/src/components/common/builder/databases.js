@@ -1,7 +1,6 @@
 import { BiLogoMicrosoft } from 'react-icons/bi'
 import { GrMysql, GrOracle } from 'react-icons/gr'
-import { LuCoffee } from 'react-icons/lu'
-import { SiMariadb, SiPostgresql, SiRedis, SiSqlite } from 'react-icons/si'
+import { SiMariadb, SiPostgresql, SiSqlite } from 'react-icons/si'
 
 // The keys are the ids of the drivers on the server. `url` is where one that
 // runs on your own computer is found by default.
@@ -76,15 +75,11 @@ export const caches = [
   {
     key: 'cache-redis',
     text: 'Redis',
-    Icon: SiRedis,
-    color: '#ff4438',
     note: 'Records that were read stay in Redis, which several copies of the project can share. Start Redis before the project.',
   },
   {
     key: 'cache-caffeine',
     text: 'Caffeine',
-    Icon: LuCoffee,
-    color: '#a9713f',
     note: 'Records that were read stay in the memory of the project. If you run several copies at once, choose Redis, because each copy would have a cache of its own.',
   },
 ]
@@ -101,5 +96,13 @@ export const hasSql = dependencies =>
 // kept while there is no database, but not used.
 export const getLocking = ({ dependencies = [], locking }) =>
   (hasSql(dependencies) && locking) || 'NONE'
+
+// The databases that the Terraform files of the server can set up. The choice
+// of a cloud is kept while there is another one, but not used.
+export const hasCloudDatabase = ({ dependencies = [] }) =>
+  ['postgresql', 'mysql', 'mariadb'].some(id => dependencies.includes(id))
+
+export const getCloud = values =>
+  (hasCloudDatabase(values) && values.cloud) || 'NONE'
 
 export default databases

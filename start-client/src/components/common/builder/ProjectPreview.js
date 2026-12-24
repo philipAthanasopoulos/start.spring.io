@@ -2,6 +2,8 @@ import PropTypes from 'prop-types'
 import React from 'react'
 
 import MarkedCode from '../layout/MarkedCode'
+import { hasGraphQl } from './controllers'
+import { getCloud } from './databases'
 import { getApplicationName, getPackageName } from '../../utils/ProjectNames'
 
 const escape = text =>
@@ -69,7 +71,8 @@ const buildFiles = {
 export const getBuildFile = project =>
   (buildFiles[project] || buildFiles['maven-project'])[0]
 
-const writeFolders = ({ meta }, defaultPackage, buildFile) => {
+const writeFolders = (values, defaultPackage, buildFile) => {
+  const { meta } = values
   const folder = getPackageName(meta.packageName, defaultPackage)
   return `src/main/java
   ${mark(folder.replace(/\./g, '/'))}
@@ -79,7 +82,9 @@ ${
 }src/main/resources
   application.properties
 src/test/java
-${mark(buildFile)}`
+${hasGraphQl(values) ? `${mark('apollo-client')}\n` : ''}${''}${
+    getCloud(values) === 'NONE' ? '' : `${mark('terraform')}\n`
+  }${''}${mark(buildFile)}`
 }
 
 export default function ProjectPreview({ values, defaultPackage }) {

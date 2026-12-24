@@ -1,6 +1,7 @@
 import plural from '../UmlGraph/plural'
 import { separate } from '../UmlGraph/tables'
 import { findKey, isGenerated } from '../../utils/PrimaryKey'
+import { hasController } from './controllers'
 
 // The dependency that gives a project its MCP server.
 export const mcpServer = 'spring-ai-mcp-server'
@@ -73,9 +74,6 @@ export const getOperations = ({ mcpOperations }) =>
   operations
     .map(({ key }) => key)
     .filter(key => !mcpOperations || mcpOperations.includes(key))
-
-export const hasController = entity =>
-  !!(entity.generateRestController || entity.generateFrontendController)
 
 // Like the API, which gives tools to an entity that has a controller.
 export const hasTools = entity =>

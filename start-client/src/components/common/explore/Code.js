@@ -10,6 +10,7 @@ import 'prismjs/components/prism-kotlin'
 import 'prismjs/components/prism-properties'
 import 'prismjs/components/prism-groovy'
 import 'prismjs/components/prism-git'
+import 'prismjs/components/prism-hcl'
 import 'prismjs/components/prism-markup'
 
 function Code({ item }) {

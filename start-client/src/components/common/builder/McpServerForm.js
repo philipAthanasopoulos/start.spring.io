@@ -9,13 +9,8 @@ import { AppContext } from '../../reducer/App'
 import { CopyButton } from './ConnectionPreview'
 import { InitializrContext } from '../../reducer/Initializr'
 import { Radio } from '../form'
-import {
-  getNamedFields,
-  getOperations,
-  hasController,
-  hasTools,
-  mcpServer,
-} from './mcpTools'
+import { hasController, listNames } from './controllers'
+import { getNamedFields, getOperations, hasTools, mcpServer } from './mcpTools'
 
 const example = {
   index: -1,
@@ -30,11 +25,6 @@ const example = {
     generateRestController: true,
   },
 }
-
-const listNames = entities =>
-  new Intl.ListFormat('en-GB').format(
-    entities.map(({ entity }) => entity.className)
-  )
 
 function McpServerForm() {
   const { values, dispatch } = useContext(InitializrContext)
@@ -74,8 +64,8 @@ function McpServerForm() {
     <div className='mcp-notes'>
       {ready.length === 0 && (
         <p className='page-note'>
-          Your project has no tools yet. Give an entity a REST or web
-          controller, under {toEntities}.
+          Your project has no tools yet. Give an entity a controller, under{' '}
+          {toEntities}.
         </p>
       )}
       {ready.length > 0 && usable.length === 0 && (
@@ -85,11 +75,11 @@ function McpServerForm() {
       )}
       {ready.length > 0 && others.length > 0 && (
         <p className='page-note'>
-          {listNames(others)}{' '}
+          {listNames(others.map(({ entity }) => entity.className))}{' '}
           {others.length > 1
             ? 'have no tools. They need'
             : 'has no tools. It needs'}{' '}
-          a REST or web controller, which you turn on under {toEntities}.
+          a controller, which you turn on under {toEntities}.
         </p>
       )}
       {isIncluded && usable.length > 0 && usable.length < named.length && (

@@ -1,8 +1,11 @@
 import PropTypes from 'prop-types'
 import get from 'lodash/get'
 import set from 'lodash/set'
+import union from 'lodash/union'
+import without from 'lodash/without'
 import React, { useReducer } from 'react'
 
+import { controllers, isForAll, isMixed } from '../common/builder/controllers'
 import { caches, getCache } from '../common/builder/databases'
 import { mcpServer } from '../common/builder/mcpTools'
 import { getShareUrl, parseParams } from '../utils/ApiUtils'
@@ -27,6 +30,7 @@ export const defaultInitializrContext = {
         ],
         generateRestController: false,
         generateFrontendController: false,
+        generateGraphQlController: false,
         useLombok: false,
       },
     ],
@@ -132,8 +136,13 @@ const getPersistedOrDefault = json => {
     database: localStorage.getItem('database'),
     transactional: localStorage.getItem('transactional') === 'true',
     locking: localStorage.getItem('locking') || 'NONE',
+    cloud: localStorage.getItem('cloud') || 'NONE',
     useLombok: localStorage.getItem('useLombok') === 'true',
   }
+  // Entities that were saved before there was a choice for all can differ.
+  values.controllersPerEntity =
+    localStorage.getItem('controllersPerEntity') === 'true' ||
+    isMixed(values.domainClassDescriptions)
   const checks = ['project', 'language', 'meta.java', 'meta.packaging']
   checks.forEach(key => {
     const item = get(json, `lists.${key}`)?.find(
@@ -177,11 +186,20 @@ const persist = values => {
   if (get(values, 'useLombok') !== undefined) {
     localStorage.setItem('useLombok', get(values, 'useLombok'))
   }
+  if (get(values, 'controllersPerEntity') !== undefined) {
+    localStorage.setItem(
+      'controllersPerEntity',
+      get(values, 'controllersPerEntity')
+    )
+  }
   if (get(values, 'transactional') !== undefined) {
     localStorage.setItem('transactional', get(values, 'transactional'))
   }
   if (get(values, 'locking')) {
     localStorage.setItem('locking', get(values, 'locking'))
+  }
+  if (get(values, 'cloud')) {
+    localStorage.setItem('cloud', get(values, 'cloud'))
   }
   localStorage.setItem('caching', get(getCache(values), 'key', ''))
   localStorage.setItem(
@@ -192,6 +210,22 @@ const persist = values => {
 
 const withoutCaches = dependencies =>
   dependencies.filter(id => !caches.some(({ key }) => key === id))
+
+// For the entity at the index, or without one for all of them.
+const setController = (values, { key, dependency }, value, index) => {
+  const entities = get(values, 'domainClassDescriptions', []).map((entity, i) =>
+    index === undefined || i === index ? { ...entity, [key]: value } : entity
+  )
+  const dependencies = get(values, 'dependencies', [])
+  return {
+    ...values,
+    domainClassDescriptions: entities,
+    dependencies:
+      dependency && entities.some(entity => entity[key])
+        ? union(dependencies, [dependency])
+        : without(dependencies, dependency),
+  }
+}
 
 export function reducer(state, action) {
   switch (action.type) {
@@ -279,6 +313,7 @@ export function reducer(state, action) {
     }
     case 'ADD_DOMAIN_CLASS': {
       const values = { ...get(state, 'values') }
+      const entities = get(values, 'domainClassDescriptions', [])
       const newDomainClass = {
         className: '',
         fields: [
@@ -288,14 +323,13 @@ export function reducer(state, action) {
             primaryKey: true,
           },
         ],
-        generateRestController: false,
-        generateFrontendController: false,
+        // What all the others have
+        ...Object.fromEntries(
+          controllers.map(({ key }) => [key, isForAll(entities, key)])
+        ),
         useLombok: values.useLombok,
       }
-      values.domainClassDescriptions = [
-        ...get(values, 'domainClassDescriptions', []),
-        newDomainClass,
-      ]
+      values.domainClassDescriptions = [...entities, newDomainClass]
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
@@ -409,79 +443,26 @@ export function reducer(state, action) {
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
-    case 'TOGGLE_REST_CONTROLLER': {
-      const { index, value } = get(action, 'payload')
-      const values = { ...get(state, 'values') }
-
-      // Update the specific domain class
-      const updatedDescriptions = [
-        ...get(values, 'domainClassDescriptions', []),
-      ]
-      updatedDescriptions[index] = {
-        ...updatedDescriptions[index],
-        generateRestController: value,
-      }
-
-      // Manage Spring Web dependency
-      let updatedDependencies = [...get(values, 'dependencies', [])]
-      const webId = 'web'
-
-      // Check if any domain class has REST controller enabled
-      const hasRestController = updatedDescriptions.some(
-        desc => desc.generateRestController
-      )
-
-      if (hasRestController) {
-        // Add web dependency if not already present
-        if (!updatedDependencies.includes(webId)) {
-          updatedDependencies.push(webId)
-        }
-      } else {
-        // Remove web dependency if no REST controllers are enabled
-        updatedDependencies = updatedDependencies.filter(dep => dep !== webId)
-      }
-
-      values.domainClassDescriptions = updatedDescriptions
-      values.dependencies = updatedDependencies
+    case 'SET_CONTROLLER': {
+      const { controller, value, index } = get(action, 'payload')
+      const values = setController(state.values, controller, value, index)
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
-    case 'TOGGLE_FRONTEND_CONTROLLER': {
-      const { index, value } = get(action, 'payload')
-      const values = { ...get(state, 'values') }
-
-      // Update the specific domain class
-      const updatedDescriptions = [
-        ...get(values, 'domainClassDescriptions', []),
-      ]
-      updatedDescriptions[index] = {
-        ...updatedDescriptions[index],
-        generateFrontendController: value,
+    case 'SET_CONTROLLERS_PER_ENTITY': {
+      const { value } = get(action, 'payload')
+      const entities = get(state, 'values.domainClassDescriptions', [])
+      // Back to the same for all: what one entity has, they all get.
+      const used = value
+        ? []
+        : controllers.filter(({ key }) => entities.some(entity => entity[key]))
+      const values = {
+        ...used.reduce(
+          (result, controller) => setController(result, controller, true),
+          state.values
+        ),
+        controllersPerEntity: value,
       }
-
-      // Manage Thymeleaf dependency
-      let updatedDependencies = [...get(values, 'dependencies', [])]
-      const thymeleafId = 'thymeleaf'
-
-      // Check if any domain class has Frontend controller enabled
-      const hasFrontendController = updatedDescriptions.some(
-        desc => desc.generateFrontendController
-      )
-
-      if (hasFrontendController) {
-        // Add thymeleaf dependency if not already present
-        if (!updatedDependencies.includes(thymeleafId)) {
-          updatedDependencies.push(thymeleafId)
-        }
-      } else {
-        // Remove thymeleaf dependency if no Frontend controllers are enabled
-        updatedDependencies = updatedDependencies.filter(
-          dep => dep !== thymeleafId
-        )
-      }
-
-      values.domainClassDescriptions = updatedDescriptions
-      values.dependencies = updatedDependencies
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }

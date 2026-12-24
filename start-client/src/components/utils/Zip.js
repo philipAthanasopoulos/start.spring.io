@@ -15,6 +15,9 @@ const FILE_EXTENSION = {
   yaml: 'yaml',
   yml: 'yaml',
   html: 'xml',
+  tf: 'hcl',
+  tfvars: 'hcl',
+  graphqls: 'graphql',
 }
 
 export const getLanguage = file => {

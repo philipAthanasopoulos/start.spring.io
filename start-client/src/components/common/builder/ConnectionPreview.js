@@ -62,6 +62,7 @@ export default function ConnectionPreview({
   project,
   artifact,
   hasRedis,
+  hasTerraform,
 }) {
   if (!database) {
     return (
@@ -104,6 +105,19 @@ export default function ConnectionPreview({
           {database.drivers.map(writeDriver[project] || writeMaven).join('\n')}
         </MarkedCode>
       </section>
+      {hasTerraform && (
+        <section>
+          <h3>Deploy to AWS</h3>
+          <p>
+            Put your own IP address in terraform.tfvars, then run these in the
+            project. HELP.md has all the steps, and how to delete it again.
+          </p>
+          <MarkedCode>
+            {`terraform -chdir=«terraform» init
+terraform -chdir=«terraform» apply`}
+          </MarkedCode>
+        </section>
+      )}
     </aside>
   )
 }
@@ -114,6 +128,7 @@ ConnectionPreview.defaultProps = {
   project: '',
   artifact: '',
   hasRedis: false,
+  hasTerraform: false,
 }
 
 ConnectionPreview.propTypes = {
@@ -128,4 +143,5 @@ ConnectionPreview.propTypes = {
   project: PropTypes.string,
   artifact: PropTypes.string,
   hasRedis: PropTypes.bool,
+  hasTerraform: PropTypes.bool,
 }

@@ -72,6 +72,29 @@ describe('findProblems', () => {
     expect(check('Component', 'name', {})).toBe(0)
   })
 
+  it('should find names that a GraphQL schema can not have', () => {
+    const check = (names, generateGraphQlController = true) =>
+      findProblems({
+        domainClassDescriptions: names.map(([className, name = 'title']) => ({
+          ...entity(className, name),
+          generateGraphQlController,
+        })),
+      }).count
+    const wrong = [
+      ['Query'],
+      ['Größe'],
+      ['Book', 'größe'],
+      ['Book', '__typename'],
+    ]
+    wrong.forEach(names => {
+      expect(check([names])).toBe(1)
+      expect(check([names], false)).toBe(0)
+    })
+    expect(check([['Book', 'query'], ['Bookinput'], ['Input']])).toBe(0)
+    expect(check([['Book'], ['BookInput']])).toBe(1)
+    expect(check([['Book'], ['BookInput']], false)).toBe(0)
+  })
+
   it('should find field names that break the project', () => {
     ;['first name', '1st', 'class'].forEach(name =>
       expect(count([entity('Book', name)])).toBe(1)
