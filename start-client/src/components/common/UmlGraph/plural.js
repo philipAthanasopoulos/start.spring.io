@@ -1,31 +1,32 @@
 // The API names tables with the plurals of evo-inflector. These are its rules
-// for the words that entities are usually named after.
+// for the words that entities are usually named after. Names like OrderItem keep
+// their capitals.
 const same =
-  /(fish|sheep|deer|chassis|corps|headquarters|homework|news|series|species)$/
+  /(fish|sheep|deer|chassis|corps|headquarters|homework|news|series|species)$/i
 
 const rules = [
-  [/^child$/, 'children'],
-  [/^quiz$/, 'quizzes'],
-  [/([lm])ouse$/, '$1ice'],
-  [/tooth$/, 'teeth'],
-  [/goose$/, 'geese'],
-  [/foot$/, 'feet'],
-  [/^human$/, 'humans'],
-  [/man$/, 'men'],
-  [/([csx])is$/, '$1es'],
-  [/^codex$/, 'codices'],
-  [/^(phenomen|criteri)on$/, '$1a'],
-  [/^(dat|curricul)um$/, '$1a'],
-  [/([aeo]l|[^d]ea|ar)f$/, '$1ves'],
-  [/([nlw]i)fe$/, '$1ves'],
-  [/([aeiou])y$/, '$1ys'],
-  [/y$/, 'ies'],
-  [/(s|x|zz|[cs]h)$/, '$1es'],
+  [/child$/i, '$&ren'],
+  [/quiz$/i, '$&zes'],
+  [/([lm])ouse$/i, '$1ice'],
+  [/tooth$/i, 'teeth'],
+  [/goose$/i, 'geese'],
+  [/foot$/i, 'feet'],
+  [/human$/i, '$&s'],
+  [/man$/i, 'men'],
+  [/([csx])is$/i, '$1es'],
+  [/codex$/i, 'codices'],
+  [/(phenomen|criteri)on$/i, '$1a'],
+  [/(dat|curricul)um$/i, '$1a'],
+  [/([aeo]l|[^d]ea|ar)f$/i, '$1ves'],
+  [/([nlw]i)fe$/i, '$1ves'],
+  [/([aeiou])y$/i, '$1ys'],
+  [/y$/i, 'ies'],
+  [/(s|x|zz|[cs]h)$/i, '$1es'],
   [
-    /([aeiou]o|alto|auto|casino|dynamo|ghetto|photo|piano|solo|virtuoso)$/,
+    /([aeiou]o|alto|auto|casino|dynamo|ghetto|photo|piano|solo|virtuoso)$/i,
     '$1s',
   ],
-  [/o$/, 'oes'],
+  [/o$/i, '$&es'],
   [/$/, 's'],
 ]
 

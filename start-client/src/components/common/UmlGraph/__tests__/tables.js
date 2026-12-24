@@ -79,6 +79,14 @@ describe('toTables', () => {
     ])
   })
 
+  it('should split the words of a foreign key', () => {
+    const { tables } = draw(
+      ['OrderItem', 'Dish'],
+      ['OrderItem', 'ONE_TO_MANY', 'Dish']
+    )
+    expect(write(tables[1])).toBe('dishes (id, order_item_id)')
+  })
+
   it('should give many to many a table of its own', () => {
     const { tables, links } = draw(
       ['OrderItem', 'Dish'],
@@ -87,7 +95,7 @@ describe('toTables', () => {
     expect(tables.map(write)).toEqual([
       'orderitems (id)',
       'dishes (id)',
-      'orderitems_dishes (orderitems_id, dishes_id)',
+      'orderitems_dishes (order_items_id, dishes_id)',
     ])
     expect(links).toEqual([
       { from: 0, to: 2, ends: ['one', 'many'] },

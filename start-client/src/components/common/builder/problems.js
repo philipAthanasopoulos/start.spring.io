@@ -1,3 +1,5 @@
+import lowerFirst from 'lodash/lowerFirst'
+
 import plural from '../UmlGraph/plural'
 import kinds from '../UmlGraph/kinds'
 
@@ -69,7 +71,7 @@ const findInField = ({ fieldName, classType }, before) => {
 const toLinkFields = ({ firstClassName, secondClassName, assotiationType }) => {
   const [first, second] = kinds[assotiationType]
   const name = (entity, many) =>
-    many === '*' ? plural(entity.toLowerCase()) : entity.toLowerCase()
+    many === '*' ? plural(lowerFirst(entity)) : lowerFirst(entity)
   return [
     [firstClassName, name(secondClassName, second)],
     [secondClassName, name(firstClassName, first)],

@@ -64,7 +64,9 @@ export default function getTools(entity) {
   const { className } = entity
   const name = className.toLowerCase()
   const item = words(className)
-  const [id, ...others] = getNamedFields(entity)
+  const fields = getNamedFields(entity)
+  const id = fields.find(({ fieldName }) => fieldName === 'id') || fields[0]
+  const others = fields.filter(field => field !== id)
 
   const getRow = row => [
     [

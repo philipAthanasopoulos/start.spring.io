@@ -16,12 +16,16 @@ describe('toNames', () => {
       item: 'category',
       path: 'categories',
       all: 'Categories',
+      field: 'category',
+      fields: 'categories',
     })
     expect(toNames('OrderItem')).toEqual({
       cls: 'OrderItem',
       item: 'orderitem',
       path: 'orderitems',
       all: 'OrderItems',
+      field: 'orderItem',
+      fields: 'orderItems',
     })
     expect(toNames('Child').all).toBe('Children')
   })
@@ -103,28 +107,42 @@ describe('toLinkCode', () => {
     [
       'ONE_TO_ONE',
       '@OneToOne\n@JoinColumn(name = "book_id")\nprivate Book book;',
-      '@OneToOne(mappedBy = "book")\nprivate Author author;',
+      '@OneToOne(mappedBy = "book")\n@JsonIgnore\nprivate Author author;',
     ],
     [
       'ONE_TO_MANY',
-      '@OneToMany(mappedBy = "author")\nprivate List<Book> books;',
+      '@OneToMany(mappedBy = "author")\n@JsonIgnore\nprivate List<Book> books;',
       '@ManyToOne\n@JoinColumn(name = "author_id")\nprivate Author author;',
     ],
     [
       'MANY_TO_ONE',
       '@ManyToOne\n@JoinColumn(name = "book_id")\nprivate Book book;',
-      '@OneToMany(mappedBy = "book")\nprivate List<Author> authors;',
+      '@OneToMany(mappedBy = "book")\n@JsonIgnore\nprivate List<Author> authors;',
     ],
     [
       'MANY_TO_MANY',
       '@ManyToMany\nprivate List<Book> books;',
-      '@ManyToMany(mappedBy = "books")\nprivate List<Author> authors;',
+      '@ManyToMany(mappedBy = "books")\n@JsonIgnore\nprivate List<Author> authors;',
     ],
   ])('should write %s like the generated project', (relation, ...code) => {
     expect(
-      toLinkCode(toNames('Author'), relation, toNames('Book')).map(end =>
+      toLinkCode(toNames('Author'), relation, toNames('Book'), true).map(end =>
         end.replace(/[«»]/g, '')
       )
     ).toEqual(code)
+  })
+
+  it('should keep the capitals of a class, and only hide JSON if there is any', () => {
+    expect(
+      toLinkCode(
+        toNames('OrderItem'),
+        'ONE_TO_MANY',
+        toNames('GiftCard'),
+        false
+      ).map(end => end.replace(/[«»]/g, ''))
+    ).toEqual([
+      '@OneToMany(mappedBy = "orderItem")\nprivate List<GiftCard> giftCards;',
+      '@ManyToOne\n@JoinColumn(name = "order_item_id")\nprivate OrderItem orderItem;',
+    ])
   })
 })

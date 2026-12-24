@@ -20,7 +20,7 @@ import { writeConnection } from '../builder/ConnectionPreview'
 
 // «Marked» words come from the diagram and are highlighted on the sheet.
 const entityCode = (cls, lombok, [, to, label]) => `@Entity${
-  lombok ? '\n@Data' : ''
+  lombok ? '\n@Getter\n@Setter' : ''
 }
 public class «${cls}» {
 
@@ -170,11 +170,16 @@ UmlPanel.propTypes = {
   code: PropTypes.string.isRequired,
 }
 
-function Uml({ names, relation, onRelation, third, onThird }) {
+function Uml({ names, relation, onRelation, third, onThird, rest }) {
   const [from, to, label] = kinds[relation]
   const [book, publisher] = [toNames('Book'), toNames('Publisher')]
-  const [firstCode, bookCode] = toLinkCode(names, relation, book)
-  const [thirdCode, publisherCode] = toLinkCode(book, 'MANY_TO_ONE', publisher)
+  const [firstCode, bookCode] = toLinkCode(names, relation, book, rest)
+  const [thirdCode, publisherCode] = toLinkCode(
+    book,
+    'MANY_TO_ONE',
+    publisher,
+    rest
+  )
 
   return (
     <section className='home-uml'>
@@ -251,6 +256,7 @@ Uml.propTypes = {
   onRelation: PropTypes.func.isRequired,
   third: PropTypes.bool.isRequired,
   onThird: PropTypes.func.isRequired,
+  rest: PropTypes.bool.isRequired,
 }
 
 function Homepage() {
@@ -513,6 +519,7 @@ function Homepage() {
           onRelation={setRelation}
           third={third}
           onThird={setThird}
+          rest={rest}
         />
 
         {/* With another example, the files are others too. */}

@@ -1,13 +1,23 @@
+import lowerFirst from 'lodash/lowerFirst'
+
 import kinds from '../UmlGraph/kinds'
 import plural from '../UmlGraph/plural'
-import toTables from '../UmlGraph/tables'
+import toTables, { toColumn } from '../UmlGraph/tables'
 
 // The names that the generator makes from the one that was typed.
 export const toNames = typed => {
   const cls = typed[0].toUpperCase() + typed.slice(1)
   const item = typed.toLowerCase()
-  const many = plural(typed[0].toLowerCase() + typed.slice(1))
-  return { cls, item, path: plural(item), all: `${cls[0]}${many.slice(1)}` }
+  const field = lowerFirst(typed)
+  const fields = plural(field)
+  return {
+    cls,
+    item,
+    path: plural(item),
+    all: `${cls[0]}${fields.slice(1)}`,
+    field,
+    fields,
+  }
 }
 
 // The classes on the landing page, as the builder keeps them. A class that was
@@ -44,19 +54,23 @@ export const toEntities = ({ cls, relation, third, rest, web }) => {
 }
 
 // What a link adds to the class at each of its ends, as the generator writes it.
-export const toLinkCode = (first, relation, second) => {
+export const toLinkCode = (first, relation, second, rest) => {
   const [from, to] = kinds[relation]
   const word = count => (count === '*' ? 'Many' : 'One')
   const write = (own, other, mine, theirs, isOwner) => {
     const column =
-      theirs === '1' ? `\n@JoinColumn(name = "«${other.item}»_id")` : ''
-    const field = mine === '*' ? own.path : own.item
+      theirs === '1'
+        ? `\n@JoinColumn(name = "«${toColumn(other.field)}»_id")`
+        : ''
+    const field = mine === '*' ? own.fields : own.field
+    // Without it, the two classes would be written inside each other as JSON.
+    const ignore = rest ? '\n@JsonIgnore' : ''
     return `«@${word(mine)}To${word(theirs)}»${
-      isOwner ? column : `(mappedBy = "«${field}»")`
+      isOwner ? column : `(mappedBy = "«${field}»")${ignore}`
     }\nprivate ${
       theirs === '*'
-        ? `List<«${other.cls}»> «${other.path}»`
-        : `«${other.cls}» «${other.item}»`
+        ? `List<«${other.cls}»> «${other.fields}»`
+        : `«${other.cls}» «${other.field}»`
     };`
   }
   // The foreign key is at the "many", or else in the first class.

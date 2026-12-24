@@ -1,3 +1,5 @@
+import lowerFirst from 'lodash/lowerFirst'
+
 import plural from './plural'
 
 // What the fields become in the database, by the name of their Java type.
@@ -26,8 +28,12 @@ export const columnTypes = {
 }
 
 // firstName becomes first_name, as Spring Boot does it.
-const toColumn = name =>
+export const toColumn = name =>
   name.replace(/([a-z\d])([A-Z])(?=[a-z\d])/g, '$1_$2').toLowerCase()
+
+// The class OrderItem becomes order_item_id, and many of them order_items_id.
+const toKey = name => `${toColumn(lowerFirst(name))}_id`
+const toManyKey = name => `${toColumn(plural(lowerFirst(name)))}_id`
 
 const toTable = name => plural(name.toLowerCase())
 
@@ -69,18 +75,18 @@ export default function toTables(classes, links) {
         name: `${tables[from].name}_${tables[to].name}`,
         columns: [],
       })
-      addKey(between, `${toTable(first)}_id`, from)
-      addKey(between, `${toTable(second)}_id`, to)
+      addKey(between, toManyKey(first), from)
+      addKey(between, toManyKey(second), to)
       return [
         { from, to: between, ends: ['one', 'many'] },
         { from: between, to, ends: ['many', 'one'] },
       ]
     }
     if (kind[1] === '*') {
-      addKey(to, `${first.toLowerCase()}_id`, from)
+      addKey(to, toKey(first), from)
       return [{ from, to, ends: ['maybe', 'many'] }]
     }
-    addKey(from, `${second.toLowerCase()}_id`, to)
+    addKey(from, toKey(second), to)
     return [{ from, to, ends: [kind[0] === '*' ? 'many' : 'maybe', 'maybe'] }]
   })
 

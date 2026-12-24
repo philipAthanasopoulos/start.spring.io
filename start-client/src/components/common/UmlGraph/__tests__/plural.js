@@ -19,6 +19,12 @@ describe('plural', () => {
     ['series', 'series'],
     ['analysis', 'analyses'],
     ['bus', 'buses'],
+    ['orderItem', 'orderItems'],
+    ['stepChild', 'stepChildren'],
+    ['bookSeries', 'bookSeries'],
+    ['popQuiz', 'popQuizzes'],
+    ['userPhoto', 'userPhotos'],
+    ['itemDTO', 'itemDTOes'],
   ])('should turn %s into %s', (one, many) => {
     expect(plural(one)).toBe(many)
   })

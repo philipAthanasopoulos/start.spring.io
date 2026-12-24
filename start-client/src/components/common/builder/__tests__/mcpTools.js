@@ -41,6 +41,16 @@ describe('getTools', () => {
     ])
   })
 
+  it('should find the id wherever it is', () => {
+    const fields = [...orderItem.fields].reverse()
+    const [, one, create] = getTools({ ...orderItem, fields })
+    expect(one.values).toEqual([['id', '2']])
+    expect(create.values.map(([name]) => name)).toEqual([
+      'giftNote',
+      'quantity',
+    ])
+  })
+
   it('should work with only an id', () => {
     const fields = [field('code', 'java.util.UUID')]
     const [all, , create, remove] = getTools({ ...orderItem, fields })
