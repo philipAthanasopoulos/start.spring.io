@@ -69,9 +69,6 @@
   .placeholder-button-dep {
     width: 134.73px;
   }
-  .placeholder-button-download {
-    width: 144.13px;
-  }
 }
 
 .not-mobile {
@@ -89,32 +86,7 @@
   .control-placeholder .placeholder-input {
     max-width: none;
   }
-  .popup-share .popop-share-container {
-    width: auto;
-  }
-  .explorer {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    .colset-explorer {
-      padding: 0 5px;
-      .left {
-        display: none;
-      }
-      .right {
-        .head {
-          display: none;
-        }
-        .explorer-content {
-          top: 45px;
-          right: 0;
-          left: 0;
-          bottom: 65px;
-          margin: 0;
-        }
-      }
-    }
-  }
+
   .more {
     padding: 1rem 0;
     text-align: center;
@@ -153,35 +125,8 @@
       }
     }
   }
-  .dialog-dependencies {
-    top: 0;
-    left: 0;
-    right: 0;
-    margin: 0;
-    bottom: 0;
-    width: auto;
-    .control-input {
-      .input {
-        padding: 7px 10px 3px;
-        padding-right: 45px;
-        &::placeholder {
-          font-size: $spring-font-size - 2;
-        }
-      }
-      .help {
-        display: none;
-      }
-    }
 
-    ul li a.dependency.selected .icon-enter {
-      display: none;
-    }
-    ul li a.dependency {
-      padding: 13px 10px;
-    }
-  }
-  .actions .placeholder-button,
-  .explorer-actions .placeholder-button {
+  .actions .placeholder-button {
     height: 41.5px;
     margin-right: 6px;
     &:last-child {
@@ -202,10 +147,6 @@
   }
   .placeholder-button-dep {
     width: 87.45px;
-  }
-  .explorer-select .placeholder-select {
-    margin: 0 -5px;
-    height: 33px;
   }
 
   #header {

@@ -368,7 +368,8 @@ optgroup {
   @include focus-ring;
 }
 
-body.dark .input-checkbox {
+// Scrollbars and checkboxes
+html:has(body.dark) {
   color-scheme: dark;
 }
 
@@ -962,16 +963,56 @@ body.dark .radio svg {
   min-width: 0;
 }
 
-// Fills the space that other tabs leave under the title.
+// Settings for all entities, level with the relationships beside them
 .domain-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 31px;
+  display: grid;
+  gap: 4px;
+  padding: 21px 0 20px;
+  container-type: inline-size;
 
-  .checkbox-label {
-    min-height: 31px;
+  // The names have a column of their own, also when the choices wrap.
+  .domain-options {
+    position: relative;
+    padding-left: 104px;
+
+    > span {
+      position: absolute;
+      top: 0;
+      left: 0;
+      line-height: 40px;
+    }
+  }
+
+  @container (max-width: 510px) {
+    .domain-options .per-entity {
+      margin-left: 0;
+    }
+  }
+
+  @container (max-width: 400px) {
+    .domain-options {
+      column-gap: 14px;
+      padding-left: 90px;
+    }
+  }
+
+  .problem-link {
+    margin-left: auto;
+  }
+}
+
+.domain-empty {
+  padding: 24px;
+  background: var(--tint);
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .page-note {
+    margin-bottom: 20px;
   }
 }
 
@@ -2032,23 +2073,167 @@ body.dark .radio svg {
   pointer-events: none;
 }
 
-// Dialogs reuse the controls above but keep their own frame.
+// The list of dependencies: a field to search in, and the groups below it
 
 .dialog-dependencies {
+  z-index: 501;
+  position: fixed;
+  top: 40px;
+  bottom: 40px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 800px;
+  margin-left: -400px;
   border: 1px solid var(--edge);
+  border-radius: $radius;
   background: var(--surface);
   box-shadow: 0 0 0 100vmax rgba(13, 47, 43, 0.6); // dims the page around it
 
-  .control-input .input {
-    border: 0;
-    padding: 0 16px;
-    padding-right: 220px;
-    outline: none;
+  &-enter,
+  &-exit-active {
+    opacity: 0;
+  }
+
+  &-enter-active,
+  &-exit-active {
+    transition: opacity 0.18s ease-out;
+  }
+
+  &-enter-active {
+    opacity: 1;
+  }
+
+  .control-input {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    padding-right: 8px;
+    border-bottom: 1px solid var(--line);
+
+    .input {
+      flex: 1;
+      min-width: 0;
+      height: 60px;
+      padding: 0 24px;
+      border: 0;
+      background: none;
+      font-size: 17px;
+      text-overflow: ellipsis;
+      outline: none; // it always has the focus
+    }
+  }
+
+  .help {
+    margin-right: 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  ul {
+    flex: 1;
+    margin: 0;
+    padding: 0 0 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 48px 0 12px;
+    list-style: none;
+  }
+
+  .group-title {
+    z-index: 1;
+    position: sticky;
+    top: 0;
+    padding: 16px 24px 6px;
+    background: var(--surface);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .page-note {
+    padding: 24px;
   }
 }
 
-.popup-share .popop-share-container {
-  border: 1px solid var(--edge);
+.dependency-option {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 64px 9px 24px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 15px/1.45 $spring-font-family;
+  text-align: left;
+  cursor: pointer;
+
+  span {
+    display: block;
+    color: var(--muted);
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  .group {
+    display: inline;
+    margin-left: 6px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  svg {
+    display: none;
+    position: absolute;
+    top: calc(50% - 9px);
+    right: 24px;
+    height: 18px;
+    fill: var(--ink);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--tint);
+
+    svg {
+      display: block;
+    }
+  }
+
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+
+    strong {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .problem {
+      color: var(--danger);
+    }
+
+    svg {
+      display: none;
+    }
+  }
+}
+
+.share {
+  width: min(560px, 100vw - 2 * var(--gutter));
+}
+
+.share-link {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+
+  .input {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 // Tablet and phone: the menu becomes a bar on top
@@ -2146,12 +2331,25 @@ body.dark .radio svg {
 
 @media (max-width: 767px) {
   .dialog-dependencies {
-    z-index: 501;
     inset: 0;
     border: 0;
+    border-radius: 0;
 
-    .control-input .input {
-      padding-right: 45px;
+    .help {
+      display: none;
+    }
+
+    .control-input .input,
+    .group-title,
+    .page-note,
+    .dependency-option {
+      padding-right: var(--gutter);
+      padding-left: var(--gutter);
+    }
+
+    // There is no Enter key to point at.
+    .dependency-option svg {
+      display: none;
     }
   }
 }
@@ -2288,10 +2486,6 @@ body.dark .radio svg {
     button {
       padding: 4px 6px;
     }
-  }
-
-  .popup-share .popop-share-container {
-    margin: 0 var(--gutter);
   }
 }
 

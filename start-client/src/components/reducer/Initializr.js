@@ -122,11 +122,7 @@ const getPersistedOrDefault = json => {
     },
     dependencies: [
       ...(localStorage.getItem('database')
-        ? [
-            localStorage.getItem('database'),
-            'data-jpa',
-            `${localStorage.getItem('database')}`,
-          ]
+        ? [localStorage.getItem('database'), 'data-jpa']
         : []),
       ...(localStorage.getItem('mcpServer') === 'true' ? [mcpServer] : []),
       ...caches

@@ -1,81 +1,38 @@
 import PropTypes from 'prop-types'
-import get from 'lodash/get'
-import React, { useEffect, useState } from 'react'
+import React from 'react'
+import groupBy from 'lodash/groupBy'
 
-function Select({ tree, selected, onClickItem }) {
-  const [array, setArray] = useState([])
+// The folder of a file, from the root of the project
+export const getFolder = ({ path }) => path.split('/').slice(2, -1).join('/')
 
-  useEffect(() => {
-    const treeToArray = map => {
-      const recursive = (mapRec, acc) => {
-        mapRec.forEach(item => {
-          if (item.type !== 'folder') {
-            acc.push(item)
-          } else if (get(item, 'children')) {
-            recursive(item.children, acc)
-          }
-        })
-        return acc
-      }
-      return recursive(map, [])
-    }
-    setArray(treeToArray(tree.children))
-  }, [tree, setArray])
-
-  const getPlaceholderPath = depth => {
-    return depth > 0
-      ? `${[...Array(depth).keys()].map(() => '..').join('/')}/`
-      : ''
-  }
-  const renderItem = (item, depth = 0) => {
-    if (item.type === 'folder') {
-      return (
-        <>
-          <option value={item.path} key={item.path} disabled>
-            {getPlaceholderPath(depth)}
-            {item.filename}
-          </option>
-          {get(item, 'children') && (
-            <>{item.children.map(it => renderItem(it, depth + 1))}</>
-          )}
-        </>
-      )
-    }
-    const isDisabled = get(item, 'language') === null
-    return (
-      <option disabled={isDisabled} key={item.path} value={item.path}>
-        {getPlaceholderPath(depth)}
-        {item.filename}
-      </option>
-    )
-  }
+// The files on a phone, by folder
+export default function Select({ files, selected, onSelect }) {
+  const readable = files.filter(({ language }) => language)
   return (
     <select
+      className='explorer-select'
+      aria-label='File'
       value={selected.path}
-      onChange={event => {
-        const item = array.find(it => it.path === event.target.value)
-        if (item) {
-          onClickItem(item)
-        }
-      }}
+      onChange={event =>
+        onSelect(readable.find(({ path }) => path === event.target.value))
+      }
     >
-      {tree.children.map(item => renderItem(item, 0))}
+      {Object.entries(groupBy(readable, getFolder)).map(([folder, items]) => (
+        <optgroup key={folder} label={folder || 'Project'}>
+          {items.map(({ path, filename }) => (
+            <option key={path} value={path}>
+              {filename}
+            </option>
+          ))}
+        </optgroup>
+      ))}
     </select>
   )
 }
 
 Select.propTypes = {
-  tree: PropTypes.shape({
-    children: PropTypes.arrayOf(
-      PropTypes.shape({
-        type: PropTypes.string,
-      })
-    ),
-  }).isRequired,
-  selected: PropTypes.shape({
-    path: PropTypes.string.isRequired,
-  }).isRequired,
-  onClickItem: PropTypes.func.isRequired,
+  files: PropTypes.arrayOf(PropTypes.shape({ path: PropTypes.string }))
+    .isRequired,
+  selected: PropTypes.shape({ path: PropTypes.string.isRequired }).isRequired,
+  onSelect: PropTypes.func.isRequired,
 }
-
-export default Select

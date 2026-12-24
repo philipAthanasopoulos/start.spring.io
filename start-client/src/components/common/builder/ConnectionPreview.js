@@ -5,19 +5,20 @@ import { CopyToClipboard } from 'react-copy-to-clipboard'
 import MarkedCode from '../layout/MarkedCode'
 import { getBuildFile } from './ProjectPreview'
 
-const writeMaven = driver => {
-  const [group, artifact] = driver.split(':')
+const writeMaven = (library, scope) => {
+  const [group, artifact] = library.split(':')
   return `<dependency>
   <groupId>«${group}»</groupId>
-  <artifactId>«${artifact}»</artifactId>
-  <scope>runtime</scope>
+  <artifactId>«${artifact}»</artifactId>${
+    scope === 'runtimeOnly' ? '\n  <scope>runtime</scope>' : ''
+  }
 </dependency>`
 }
 
-const writeDriver = {
+const writeLibrary = {
   'maven-project': writeMaven,
-  'gradle-project': driver => `runtimeOnly '«${driver}»'`,
-  'gradle-project-kotlin': driver => `runtimeOnly("«${driver}»")`,
+  'gradle-project': (library, scope) => `${scope} '«${library}»'`,
+  'gradle-project-kotlin': (library, scope) => `${scope}("«${library}»")`,
 }
 
 // The generated application.properties reads these. What is «marked» depends
@@ -61,9 +62,18 @@ export default function ConnectionPreview({
   other,
   project,
   artifact,
-  hasRedis,
+  cache,
+  classes,
   hasTerraform,
 }) {
+  const hasRedis = !!cache && cache.key === 'cache-redis'
+  const write = writeLibrary[project] || writeMaven
+  const changes = classes.map(({ name, code }) => (
+    <section key={name}>
+      <h3>{name}</h3>
+      <MarkedCode>{code}</MarkedCode>
+    </section>
+  ))
   if (!database) {
     return (
       <aside className='project-preview is-needed' aria-live='polite'>
@@ -76,6 +86,7 @@ export default function ConnectionPreview({
           </p>
           {other && <MarkedCode>{writeSettings()}</MarkedCode>}
         </section>
+        {changes}
       </aside>
     )
   }
@@ -102,9 +113,15 @@ export default function ConnectionPreview({
       <section key={database.key}>
         <h3>{getBuildFile(project)}</h3>
         <MarkedCode>
-          {database.drivers.map(writeDriver[project] || writeMaven).join('\n')}
+          {[
+            ...database.drivers.map(library => write(library, 'runtimeOnly')),
+            ...(cache ? cache.libraries : []).map(library =>
+              write(library, 'implementation')
+            ),
+          ].join('\n')}
         </MarkedCode>
       </section>
+      {changes}
       {hasTerraform && (
         <section>
           <h3>Deploy to AWS</h3>
@@ -127,7 +144,8 @@ ConnectionPreview.defaultProps = {
   other: '',
   project: '',
   artifact: '',
-  hasRedis: false,
+  cache: null,
+  classes: [],
   hasTerraform: false,
 }
 
@@ -142,6 +160,12 @@ ConnectionPreview.propTypes = {
   other: PropTypes.string,
   project: PropTypes.string,
   artifact: PropTypes.string,
-  hasRedis: PropTypes.bool,
+  cache: PropTypes.shape({
+    key: PropTypes.string,
+    libraries: PropTypes.arrayOf(PropTypes.string),
+  }),
+  classes: PropTypes.arrayOf(
+    PropTypes.shape({ name: PropTypes.string, code: PropTypes.string })
+  ),
   hasTerraform: PropTypes.bool,
 }

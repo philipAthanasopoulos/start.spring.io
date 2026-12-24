@@ -133,8 +133,8 @@ function McpServerForm() {
       }
     >
       <p className='page-note mcp-intro'>
-        With an MCP server, assistants like Claude and Copilot can work with the
-        data in your project. Choose a tool to see how.
+        Claude, Copilot and other assistants work with your data from the first
+        start. You decide what they can do. Choose a tool and watch.
       </p>
       {isIncluded ? (
         <div className='project'>

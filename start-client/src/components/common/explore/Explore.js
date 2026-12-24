@@ -4,221 +4,201 @@ import FileSaver from 'file-saver'
 import JSZip from 'jszip'
 import PropTypes from 'prop-types'
 import get from 'lodash/get'
-import React, { useContext, useEffect, useRef, useState } from 'react'
-import { CSSTransition, TransitionGroup } from 'react-transition-group'
-import { CopyToClipboard } from 'react-copy-to-clipboard'
-import { clearAllBodyScrollLocks, disableBodyScroll } from 'body-scroll-lock'
+import React, {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'react-toastify'
 
+import Actions from '../builder/Actions'
 import Code from './Code'
-import Loading from './Loading'
-import Select from './Select'
+import Select, { getFolder } from './Select'
 import Tree from './Tree'
 import useWindowsUtils from '../../utils/WindowsUtils'
 import { AppContext } from '../../reducer/App'
-import { createTree, findRoot } from '../../utils/Zip'
+import { Button } from '../form'
+import { CopyButton } from '../builder/ConnectionPreview'
+import { InitializrContext } from '../../reducer/Initializr'
+import {
+  createTree,
+  findRoot,
+  isOfEntity,
+  joinFolders,
+  listFiles,
+  matchEntity,
+} from '../../utils/Zip'
 
-function Explore({ open, onClose, projectName, blob }) {
-  const [button, setButton] = useState('Copy')
-  const [tree, setTree] = useState(null)
-  const [selected, setSelected] = useState(null)
-  const { dispatch, explore } = useContext(AppContext)
-  const wrapper = useRef(null)
+// How much of the project comes from the entities.
+const describe = (files, names, pattern) => {
+  const { length } = files.filter(file => isOfEntity(file, pattern))
+  if (length === 0) return `${files.length} files`
+  return `${length} of the ${files.length} files come from your ${
+    names.length === 1 ? 'entity' : `${names.length} entities`
+  }`
+}
 
+// The whole project before it is downloaded. It covers the page.
+function Explorer({ onClose, projectName, blob }) {
+  const { dispatch } = useContext(AppContext)
+  const { values } = useContext(InitializrContext)
+  const names = get(values, 'domainClassDescriptions', [])
+    .map(({ className }) => className)
+    .filter(Boolean)
+  const pattern = matchEntity(names)
+
+  const dialog = useRef(null)
+  const code = useRef(null)
+  const [project, setProject] = useState(null)
+  const [picked, setPicked] = useState(null)
+  const [isSource, setIsSource] = useState(false)
   const windowsUtils = useWindowsUtils()
 
+  useLayoutEffect(() => {
+    const { current } = dialog
+    current.showModal()
+    // Gives the focus back, also when the page closes it.
+    return () => current.close()
+  }, [])
+
   useEffect(() => {
+    if (!blob) return undefined
+    let isOpen = true
     const load = async () => {
-      try {
-        const zipJs = new JSZip()
-        const { files } = await zipJs.loadAsync(blob).catch(() => {
-          throw Error(`Could not load the ZIP project.`)
-        })
-        const path = `${findRoot({ files })}/`
-        const result = await createTree(files, path, path, zipJs).catch(() => {
-          throw Error(`Could not read the ZIP project.`)
-        })
-        setSelected(result.selected)
-        setTree(result.tree)
-      } catch (e) {
-        dispatch({ type: 'UPDATE', payload: { explore: false } })
-        toast.error(e.message)
-      }
+      const zip = await new JSZip().loadAsync(blob)
+      const path = `${findRoot(zip)}/`
+      const result = await createTree(zip.files, path, path, zip)
+      if (isOpen) setProject(result)
     }
-    if (explore && blob) {
-      load()
-    }
-  }, [explore, blob, dispatch])
-
-  useEffect(() => {
-    if (get(wrapper, 'current') && open) {
-      disableBodyScroll(get(wrapper, 'current'))
-    }
-    return () => {
-      clearAllBodyScrollLocks()
-    }
-  }, [wrapper, open, selected, tree])
-
-  const onCopy = () => {
-    setButton('Copied!')
-    setTimeout(() => {
-      setButton('Copy!')
-    }, 3000)
-  }
-
-  const download = file => {
-    const blobFile = new Blob([file.content], {
-      type: 'text/plain;charset=utf-8',
+    load().catch(() => {
+      if (!isOpen) return
+      dispatch({ type: 'UPDATE', payload: { explore: false } })
+      toast.error(`Could not read the ZIP project.`)
     })
-    FileSaver.saveAs(blobFile, file.filename)
+    return () => {
+      isOpen = false
+    }
+  }, [blob, dispatch])
+
+  const files = project ? listFiles(project.tree) : []
+  const first = `${names[0]}.java`.toLowerCase()
+  const selected =
+    picked ||
+    files.find(({ filename }) => filename.toLowerCase() === first) ||
+    get(project, 'selected') ||
+    files.find(({ language }) => language)
+
+  const select = file => {
+    setPicked(file)
+    setIsSource(false)
+    code.current.scrollTo(0, 0)
   }
 
-  const downloadZip = () => {
-    FileSaver.saveAs(blob, projectName)
-  }
-
-  const onEnded = () => {
-    setTimeout(() => {
-      setTree(null)
-      setSelected(null)
-      clearAllBodyScrollLocks()
-    }, 350)
-  }
+  const download = () =>
+    FileSaver.saveAs(
+      new Blob([selected.content], { type: 'text/plain;charset=utf-8' }),
+      selected.filename
+    )
 
   return (
-    <TransitionGroup component={null}>
-      {open && (
-        <CSSTransition onExit={onEnded} classNames='explorer' timeout={500}>
-          <div className='explorer'>
-            {tree && selected ? (
-              <div className='colset-explorer'>
-                <div className='left'>
-                  <div className='head'>
-                    <strong>{projectName}</strong>
-                  </div>
-                  <div className='explorer-content'>
-                    <Tree
-                      selected={selected}
-                      onClickItem={item => {
-                        setSelected(item)
-                      }}
-                      tree={tree}
-                    />
-                  </div>
-                </div>
-                <div className='is-mobile explorer-select'>
-                  <Select
-                    selected={selected}
-                    onClickItem={item => {
-                      setSelected(item)
-                    }}
-                    tree={tree}
-                  />
-                </div>
-                <div className='right'>
-                  {selected && (
-                    <>
-                      <div className='head'>
-                        <div className='actions-file'>
-                          <a
-                            href='/#'
-                            onClick={e => {
-                              e.preventDefault()
-                              download(selected)
-                            }}
-                            className='button'
-                          >
-                            <span className='button-content' tabIndex='-1'>
-                              <span>Download</span>
-                            </span>
-                          </a>
-                          <CopyToClipboard
-                            onCopy={onCopy}
-                            text={get(selected, 'content', '')}
-                          >
-                            <a
-                              href='/#'
-                              onClick={e => {
-                                e.preventDefault()
-                              }}
-                              className='button'
-                            >
-                              <span className='button-content' tabIndex='-1'>
-                                <span>{button}</span>
-                              </span>
-                            </a>
-                          </CopyToClipboard>
-                          {get(selected, 'language') === 'markdown' && (
-                            <a
-                              href='/#'
-                              onClick={e => {
-                                e.preventDefault()
-                                const newSelected = { ...selected }
-                                newSelected.force = !get(
-                                  selected,
-                                  'force',
-                                  false
-                                )
-                                setSelected(newSelected)
-                              }}
-                              className='button'
-                            >
-                              <span className='button-content' tabIndex='-1'>
-                                <span>
-                                  {get(selected, 'force', false)
-                                    ? 'Preview'
-                                    : 'View source'}
-                                </span>
-                              </span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      <div className='explorer-content' ref={wrapper}>
-                        <Code item={selected} onChange={() => {}} />
-                      </div>
-                    </>
-                  )}
-                </div>
-                <div className='explorer-actions'>
-                  <a
-                    href='/#'
-                    onClick={e => {
-                      e.preventDefault()
-                      downloadZip()
-                    }}
-                    className='button'
-                  >
-                    <span className='button-content' tabIndex='-1'>
-                      <span>Download</span>
-                      <span className='secondary desktop-only'>
-                        {windowsUtils.symb} + ⏎
-                      </span>
-                    </span>
-                  </a>
-                  <a
-                    href='/#'
-                    onClick={e => {
-                      e.preventDefault()
-                      onClose()
-                    }}
-                    className='button'
-                  >
-                    <span className='button-content' tabIndex='-1'>
-                      <span>Close</span>
-                      <span className='secondary desktop-only'>ESC</span>
-                    </span>
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <Loading onClose={onClose} />
-            )}
-          </div>
-        </CSSTransition>
-      )}
-    </TransitionGroup>
+    <dialog
+      ref={dialog}
+      className='explorer'
+      aria-labelledby='explorer-title'
+      onClose={event => {
+        // In development React closes it and opens it again.
+        if (!event.target.open) onClose()
+      }}
+    >
+      <div className='explorer-side'>
+        <h2 id='explorer-title'>{projectName}</h2>
+        <p className='page-note' role='status'>
+          {selected
+            ? describe(files, names, pattern)
+            : 'Making your project...'}
+        </p>
+        {selected ? (
+          <>
+            <Tree
+              items={joinFolders(project.tree.children)}
+              selected={selected}
+              pattern={pattern}
+              onSelect={select}
+            />
+            <Select files={files} selected={selected} onSelect={select} />
+          </>
+        ) : (
+          <div className='tree-loading' aria-hidden />
+        )}
+      </div>
+      <div className='explorer-file'>
+        {selected && (
+          <>
+            <h3>
+              <span>{getFolder(selected)}</span>
+              {selected.filename}
+            </h3>
+            <div className='explorer-file-actions'>
+              {selected.language === 'markdown' && (
+                <Button
+                  id='explore-source'
+                  onClick={() => setIsSource(!isSource)}
+                >
+                  {isSource ? 'Preview' : 'Source'}
+                </Button>
+              )}
+              <CopyButton key={selected.path} text={selected.content} />
+              <Button id='explore-download-file' onClick={download}>
+                Download file
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+      {/* Focusable, so that the arrow keys can scroll it. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div ref={code} className='explorer-code' tabIndex={0}>
+        {selected && <Code item={selected} isSource={isSource} />}
+      </div>
+      <Actions>
+        <Button
+          id='explore-download'
+          variant='primary'
+          onClick={() => FileSaver.saveAs(blob, projectName)}
+          hotkey={`${windowsUtils.symb} + ⏎`}
+          disabled={!selected}
+        >
+          Download project
+        </Button>
+        <Button
+          id='explore-close'
+          onClick={() => dialog.current.close()}
+          hotkey='Esc'
+        >
+          Close
+        </Button>
+      </Actions>
+    </dialog>
   )
+}
+
+Explorer.defaultProps = {
+  projectName: '',
+  blob: null,
+}
+
+Explorer.propTypes = {
+  onClose: PropTypes.func.isRequired,
+  projectName: PropTypes.string,
+  blob: PropTypes.instanceOf(Blob),
+}
+
+export default function Explore({ open, onClose, projectName, blob }) {
+  return open ? (
+    <Explorer onClose={onClose} projectName={projectName} blob={blob} />
+  ) : null
 }
 
 Explore.defaultProps = {
@@ -232,5 +212,3 @@ Explore.propTypes = {
   projectName: PropTypes.string,
   blob: PropTypes.instanceOf(Blob),
 }
-
-export default Explore

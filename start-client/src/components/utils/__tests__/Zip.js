@@ -3,7 +3,15 @@ import fs from 'fs'
 import get from 'lodash/get'
 import path from 'path'
 
-import { createTree, findRoot, getLanguage } from '../Zip'
+import {
+  createTree,
+  findRoot,
+  getLanguage,
+  isOfEntity,
+  joinFolders,
+  listFiles,
+  matchEntity,
+} from '../Zip'
 
 /**
  * Function getLanguage
@@ -89,5 +97,72 @@ describe('findRoot', () => {
         expect(pathZ).toBe('demo/')
       }
     )
+  })
+})
+
+describe('the files of a project', () => {
+  const read = async () => {
+    const zip = await new JSZip().loadAsync(
+      fs.readFileSync(path.resolve('./dev/starter.mock.zip'))
+    )
+    return createTree(zip.files, 'demo/', 'demo/', zip)
+  }
+
+  it('should all have their text, folders first', async () => {
+    const { tree, selected } = await read()
+    const files = listFiles(tree)
+    expect(selected.content).toContain('<project')
+    expect(
+      files.filter(({ language, content }) => !!language && content == null)
+    ).toEqual([])
+    const types = tree.children.map(({ type }) => type)
+    expect(types.lastIndexOf('folder')).toBeLessThan(types.indexOf('file'))
+  })
+
+  it('should join folders that only have another folder', async () => {
+    const { tree } = await read()
+    const isSrc = ({ filename }) => filename === 'src'
+    const src = joinFolders(tree.children).find(isSrc)
+    expect(src.children.map(({ filename }) => filename)).toEqual([
+      'main',
+      'test/java/com/example/demo',
+    ])
+    expect(listFiles(src)).toHaveLength(
+      listFiles(tree.children.find(isSrc)).length
+    )
+  })
+})
+
+describe('isOfEntity', () => {
+  const isOf = (names, file) =>
+    isOfEntity(
+      { path: `/demo/${file}`, filename: file.split('/').pop() },
+      matchEntity(names)
+    )
+
+  it('should find what the generator makes for an entity', () => {
+    const names = ['Order', 'orderItem']
+    ;[
+      'domain/Order.java',
+      'domain/orderItem.java',
+      'controllers/web/OrderItemWebController.java',
+      'controllers/graphql/OrderGraphQlController.java',
+      'mcpServices/OrderMcpService.java',
+      'orderitem/OrderItemRepository.java',
+      'apollo-client/order.js',
+      'templates/orderitem/list.html',
+    ].forEach(file => expect(isOf(names, file)).toBe(true))
+  })
+
+  it('should leave out what is in every project', () => {
+    ;[
+      [['Demo'], 'DemoApplication.java'],
+      [['Demo'], 'DemoApplicationTests.java'],
+      [['GraphQl'], 'config/GraphQlScalars.java'],
+      [['Config'], 'config/CacheRegionFactory.java'],
+      [['Order'], 'domain/Customer.java'],
+      [['a.*'], 'domain/Author.java'],
+      [[], 'domain/Author.java'],
+    ].forEach(([names, file]) => expect(isOf(names, file)).toBe(false))
   })
 })

@@ -54,7 +54,8 @@ describe('What is saved in the browser', () => {
       'data-jpa',
       'cache-caffeine',
     ])
-    expect(complete().dependencies).toContain('cache-caffeine')
+    // The same ones, each of them once
+    expect(complete().dependencies).toEqual(both.values.dependencies)
     const none = select(both, 'SELECT_CACHE', { cache: '' })
     expect(none.values.dependencies).toEqual(['mysql', 'data-jpa'])
     expect(complete().dependencies).not.toContain('cache-caffeine')

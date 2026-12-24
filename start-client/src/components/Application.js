@@ -106,6 +106,7 @@ export default function Application() {
   }
 
   const onExplore = async () => {
+    setBlob(null)
     dispatch({ type: 'UPDATE', payload: { explore: true, list: false } })
     const project = await getProject(values, get(dependencies, 'list')).catch(
       err => {

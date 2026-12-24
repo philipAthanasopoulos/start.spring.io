@@ -18,6 +18,7 @@ import { Button } from '../form'
 import ConfirmDialog from './ConfirmDialog'
 import TypePicker from './TypePicker'
 import findProblems from './problems'
+import { toEntities } from '../homepage/example'
 import { controllers, findLeftOut, isForAll, listNames } from './controllers'
 
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
@@ -465,62 +466,87 @@ function DomainClassForm() {
         </div>
       }
     >
-      <div className='domain-tools'>
-        {entities.length > 0 && (
-          <label className='checkbox-label' htmlFor='use-lombok-checkbox'>
-            <input
-              type='checkbox'
-              id='use-lombok-checkbox'
-              className='input-checkbox'
-              checked={useLombok}
-              onChange={handleToggleLombok}
-            />
-            Use Lombok
-          </label>
-        )}
-        {problems.count > 0 && (
-          <button type='button' className='problem-link' onClick={showProblem}>
-            Show {count(problems.count, 'problem')}
-          </button>
-        )}
-      </div>
-      {entities.length > 0 && (
-        <ControllerOptions
-          id='all'
-          options={isPerEntity ? [] : controllers}
-          isOn={key => isForAll(entities, key)}
-          onChange={(controller, value) =>
-            dispatchInitializr({
-              type: 'SET_CONTROLLER',
-              payload: { controller, value },
-            })
-          }
-        >
-          <label
-            className='checkbox-label per-entity'
-            htmlFor='controllers-per-entity'
+      {entities.length > 0 ? (
+        <div className='domain-tools'>
+          <ControllerOptions
+            id='all'
+            options={isPerEntity ? [] : controllers}
+            isOn={key => isForAll(entities, key)}
+            onChange={(controller, value) =>
+              dispatchInitializr({
+                type: 'SET_CONTROLLER',
+                payload: { controller, value },
+              })
+            }
           >
-            <input
-              type='checkbox'
-              id='controllers-per-entity'
-              className='input-checkbox'
-              checked={isPerEntity}
-              onChange={event =>
-                dispatchInitializr({
-                  type: 'SET_CONTROLLERS_PER_ENTITY',
-                  payload: { value: event.target.checked },
-                })
-              }
-            />
-            Choose per entity
-          </label>
-        </ControllerOptions>
-      )}
-      {entities.length === 0 && (
-        <p className='page-note'>
-          An entity is something your app keeps, like a customer or an order.
-          Each one gets its own table.
-        </p>
+            <label
+              className='checkbox-label per-entity'
+              htmlFor='controllers-per-entity'
+            >
+              <input
+                type='checkbox'
+                id='controllers-per-entity'
+                className='input-checkbox'
+                checked={isPerEntity}
+                onChange={event =>
+                  dispatchInitializr({
+                    type: 'SET_CONTROLLERS_PER_ENTITY',
+                    payload: { value: event.target.checked },
+                  })
+                }
+              />
+              Choose per entity
+            </label>
+          </ControllerOptions>
+          <div className='domain-options'>
+            <span aria-hidden>Classes</span>
+            <label className='checkbox-label' htmlFor='use-lombok-checkbox'>
+              <input
+                type='checkbox'
+                id='use-lombok-checkbox'
+                className='input-checkbox'
+                checked={useLombok}
+                onChange={handleToggleLombok}
+              />
+              Use Lombok
+            </label>
+            {problems.count > 0 && (
+              <button
+                type='button'
+                className='problem-link'
+                onClick={showProblem}
+              >
+                Show {count(problems.count, 'problem')}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className='domain-empty'>
+          <h3>What does your app keep?</h3>
+          <p className='page-note'>
+            Customers, orders, books: name them, and Bootcrane writes the
+            tables, the classes and the API.
+          </p>
+          <Button
+            id='start-example'
+            onClick={() =>
+              dispatchInitializr({
+                type: 'UPDATE',
+                payload: toEntities({
+                  cls: 'Author',
+                  relation: 'ONE_TO_MANY',
+                  third: true,
+                  rest: true,
+                  web: true,
+                  graphQl: false,
+                }),
+              })
+            }
+          >
+            Start with an example
+          </Button>
+        </div>
       )}
       <p className='page-note search-note' role='status'>
         {!entities.some(isFound) &&

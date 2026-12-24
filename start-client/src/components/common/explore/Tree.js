@@ -1,126 +1,94 @@
 import PropTypes from 'prop-types'
-import get from 'lodash/get'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { LuChevronRight, LuFile, LuFolder, LuFolderOpen } from 'react-icons/lu'
 
-import { IconCaretDown, IconFile, IconFolder } from '../icons'
+// The name of an entity is marked, as on the landing page.
+function Name({ children, pattern }) {
+  const [name] = children.match(pattern) || ['']
+  return (
+    <span className='tree-name'>
+      {name && <mark>{name}</mark>}
+      {children.slice(name.length)}
+    </span>
+  )
+}
 
-function Tree({ tree, selected, onClickItem }) {
-  const [folders, setFolders] = useState([])
+Name.propTypes = {
+  children: PropTypes.string.isRequired,
+  pattern: PropTypes.instanceOf(RegExp).isRequired,
+}
+
+export default function Tree({ items, selected, pattern, onSelect }) {
+  // Starts with the way to the file that is shown.
+  const [open, setOpen] = useState(() => [selected.path])
+  const list = useRef(null)
+  const isOpen = path => open.some(it => it.startsWith(path))
+  const toggle = path =>
+    setOpen(
+      isOpen(path)
+        ? // The folder around it stays open.
+          [
+            ...open.filter(it => !it.startsWith(path)),
+            path.replace(/[^/]+\/$/, ''),
+          ]
+        : [...open, path]
+    )
 
   useEffect(() => {
-    const treeToArray = map => {
-      const recursive = (mapRec, acc) => {
-        mapRec.forEach(item => {
-          if (item.type === 'folder') {
-            acc.push({
-              filename: get(item, 'filename'),
-              path: get(item, 'path'),
-              hidden: get(item, 'hidden', false),
-            })
-            if (get(item, 'children')) {
-              recursive(item.children, acc)
-            }
-          }
-        })
-        return acc
-      }
-      return recursive(map, [])
-    }
-    setFolders(treeToArray(tree.children))
-  }, [tree, setFolders])
+    list.current
+      .querySelector('[aria-current]')
+      .scrollIntoView({ block: 'nearest' })
+    // Only down, not sideways
+    list.current.scrollLeft = 0
+  }, [])
 
-  const renderItem = (item, depth = 0) => {
-    if (item.type === 'folder') {
-      const folder = folders.find(f => f.path === item.path)
-      const isHidden = get(folder, `hidden`, true)
+  const renderItem = item => {
+    const { type, path, filename, language } = item
+    if (type === 'file') {
       return (
-        <li
-          key={`li${item.path}`}
-          className={`li-folder ${isHidden ? 'folder-hide' : ''}`}
-        >
-          <a
-            href='/#'
-            key={`s1${item.path}`}
-            className={`folder level-${depth}`}
-            onClick={e => {
-              e.preventDefault()
-              const newFolders = [...folders]
-              const newFolder = newFolders.find(f => f.path === item.path)
-              if (newFolder) {
-                newFolder.hidden = !get(newFolder, `hidden`, true)
-                setFolders(newFolders)
-              }
-            }}
+        <li key={path}>
+          <button
+            type='button'
+            className='tree-item'
+            disabled={!language}
+            title={language ? undefined : 'No preview'}
+            aria-current={path === selected.path || undefined}
+            onClick={() => onSelect(item)}
           >
-            <span className='item-content' tabIndex='-1'>
-              <span key={`s2${item.path}`} className='text'>
-                {get(item, 'children.length', 0) > 0 && <IconCaretDown />}
-                <span key={`s3${item.path}`} className='icon'>
-                  <IconFolder key={`s4${item.path}`} />
-                </span>
-                {item.filename}
-              </span>
-            </span>
-          </a>
-          {get(item, 'children') && (
-            <ul className='ul' key={`ul${item.path}`}>
-              {item.children.map(it => renderItem(it, depth + 1))}
-            </ul>
-          )}
+            <LuFile />
+            <Name pattern={pattern}>{filename}</Name>
+          </button>
         </li>
       )
     }
-    // File
-    const isDisabled = get(item, 'language') === null
-    const isSelected = get(selected, 'path') === get(item, 'path')
     return (
-      <li key={`li${item.path}`} className='li-file'>
-        <a
-          href='/#'
-          key={`s1${item.path}`}
-          tabIndex={`${isDisabled ? -1 : ''}`}
-          className={`file level-${depth} ${isDisabled ? 'disabled' : ''} ${
-            isSelected ? 'selected' : ''
-          }`}
-          onClick={e => {
-            e.preventDefault()
-            if (!isDisabled) {
-              onClickItem(item)
-            }
-          }}
+      <li key={path}>
+        <button
+          type='button'
+          className='tree-item is-folder'
+          aria-expanded={isOpen(path)}
+          onClick={() => toggle(path)}
         >
-          <span className='item-content' tabIndex='-1'>
-            <span key={`s2${item.path}`} className='text'>
-              <span key={`s3${item.path}`} className='icon'>
-                <IconFile key={`s4${item.path}`} />
-              </span>
-              {item.filename}
-            </span>
-          </span>
-        </a>
+          <LuChevronRight className='tree-arrow' />
+          {isOpen(path) ? <LuFolderOpen /> : <LuFolder />}
+          <Name pattern={pattern}>{filename}</Name>
+        </button>
+        {isOpen(path) && <ul>{item.children.map(renderItem)}</ul>}
       </li>
     )
   }
 
   return (
-    <ul className='explorer-ul'>
-      {tree.children.map(item => renderItem(item, 0))}
+    <ul ref={list} className='tree'>
+      {items.map(renderItem)}
     </ul>
   )
 }
 
 Tree.propTypes = {
-  tree: PropTypes.shape({
-    children: PropTypes.arrayOf(
-      PropTypes.shape({
-        type: PropTypes.string,
-      })
-    ),
-  }).isRequired,
-  selected: PropTypes.shape({
-    path: PropTypes.string.isRequired,
-  }).isRequired,
-  onClickItem: PropTypes.func.isRequired,
+  items: PropTypes.arrayOf(PropTypes.shape({ type: PropTypes.string }))
+    .isRequired,
+  selected: PropTypes.shape({ path: PropTypes.string.isRequired }).isRequired,
+  pattern: PropTypes.instanceOf(RegExp).isRequired,
+  onSelect: PropTypes.func.isRequired,
 }
-
-export default Tree

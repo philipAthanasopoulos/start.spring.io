@@ -78,6 +78,7 @@ export const caches = [
     text: 'Redis',
     Icon: SiRedis,
     color: '#ff4438',
+    libraries: ['org.hibernate.orm:hibernate-jcache', 'org.redisson:redisson'],
     note: 'Records that were read stay in Redis, which several copies of the project can share. Start Redis before the project.',
   },
   {
@@ -85,6 +86,10 @@ export const caches = [
     text: 'Caffeine',
     Icon: LuCoffee,
     color: '#a9713f',
+    libraries: [
+      'org.hibernate.orm:hibernate-jcache',
+      'com.github.ben-manes.caffeine:jcache',
+    ],
     note: 'Records that were read stay in the memory of the project. If you run several copies at once, choose Redis, because each copy would have a cache of its own.',
   },
 ]

@@ -8,8 +8,7 @@ import { InitializrContext } from '../../reducer/Initializr'
 function Item({ item, selected, onSelect, onAdd, group, index }) {
   const { dispatch } = useContext(InitializrContext)
 
-  const onClick = event => {
-    event.preventDefault()
+  const onClick = () => {
     if (item.valid) {
       dispatch({
         type: 'ADD_DEPENDENCY',
@@ -19,12 +18,15 @@ function Item({ item, selected, onSelect, onAdd, group, index }) {
     onAdd()
   }
   return (
-    <li key={`li-${get(item, 'id')}`}>
-      <a
-        href='/'
-        className={`dependency ${selected ? 'selected' : ''} ${
-          !item.valid ? 'disabled' : ''
-        }`}
+    <li role='presentation'>
+      <button
+        type='button'
+        role='option'
+        id={`option-${item.id}`}
+        tabIndex={-1}
+        aria-selected={selected}
+        aria-disabled={!item.valid}
+        className='dependency-option'
         onClick={onClick}
         onMouseMove={() => {
           onSelect(index)
@@ -35,9 +37,9 @@ function Item({ item, selected, onSelect, onAdd, group, index }) {
           {group && <span className='group'>{get(item, 'group')}</span>}
         </strong>
         <span>{get(item, 'description')}</span>
+        {!item.valid && <span className='problem'>{item.message}</span>}
         <IconEnter />
-        {!item.valid && <span className='invalid'>{item.message}</span>}
-      </a>
+      </button>
     </li>
   )
 }

@@ -1,4 +1,6 @@
+import escapeRegExp from 'lodash/escapeRegExp'
 import get from 'lodash/get'
+import sortBy from 'lodash/sortBy'
 
 const FILE_EXTENSION = {
   js: 'javascript',
@@ -28,60 +30,81 @@ export const getLanguage = file => {
   return get(FILE_EXTENSION, extension, null)
 }
 
-export const createTree = (files, path, fileName, zip) => {
-  return new Promise(resolve => {
-    const recursive = (pfiles, ppath, pfileName, pzip, pdepth) => {
-      const type = pfiles[ppath].dir ? 'folder' : 'file'
-      const item = {
-        type,
-        filename: pfileName,
-        path: `/${ppath}`,
-        hidden: pdepth === 1 && type === 'folder' ? true : null,
-      }
-      if (type === 'folder') {
-        const children = []
-        pzip.folder(ppath).forEach((relativePath, file) => {
-          const pathArray = relativePath.split('/')
-          if (pathArray.length === 1 || (file.dir && pathArray.length === 2)) {
-            children.push(
-              recursive(
-                pfiles,
-                ppath + relativePath,
-                relativePath,
-                pzip,
-                pdepth + 1
-              )
-            )
-          }
-        })
-        item.children = children.sort((a, b) => (a.path > b.path ? 1 : -1))
-        item.filename = pfileName.substring(0, pfileName.length - 1)
-      } else {
-        item.language = getLanguage(item.filename)
-        if (item.language) {
-          pfiles[ppath].async('string').then(content => {
-            item.content = content
-          })
+export const createTree = async (files, path, fileName, zip) => {
+  const loads = []
+  const read = (itemPath, name) => {
+    const file = files[itemPath]
+    if (file.dir) {
+      const children = []
+      zip.folder(itemPath).forEach((relativePath, child) => {
+        const { length } = relativePath.split('/')
+        if (length === 1 || (child.dir && length === 2)) {
+          children.push(read(itemPath + relativePath, relativePath))
         }
-      }
-      return item
-    }
-    const tree = recursive(files, path, fileName, zip, 0)
-    const selected = tree.children.find(
-      item =>
-        ['pom.xml', 'build.gradle', 'build.gradle.kts'].indexOf(item.filename) >
-        -1
-    )
-    if (selected) {
-      files[selected.path.substring(1)].async('string').then(content => {
-        selected.content = content
-        resolve({ tree, selected })
       })
-    } else {
-      resolve({ tree, selected: null })
+      return {
+        type: 'folder',
+        filename: name.slice(0, -1),
+        path: `/${itemPath}`,
+        // Folders first
+        children: sortBy(children, [({ type }) => type === 'file', 'path']),
+      }
     }
-  })
+    const item = {
+      type: 'file',
+      filename: name,
+      path: `/${itemPath}`,
+      language: getLanguage(name),
+    }
+    if (item.language) {
+      loads.push(
+        file.async('string').then(content => {
+          item.content = content
+        })
+      )
+    }
+    return item
+  }
+  const tree = read(path, fileName)
+  await Promise.all(loads)
+  const selected = tree.children.find(({ filename }) =>
+    ['pom.xml', 'build.gradle', 'build.gradle.kts'].includes(filename)
+  )
+  return { tree, selected: selected || null }
 }
+
+export const listFiles = item =>
+  item.type === 'folder' ? item.children.flatMap(listFiles) : [item]
+
+// A folder with nothing but another folder in it shares a line with that one.
+export const joinFolders = items =>
+  items.map(item => {
+    if (item.type !== 'folder') return item
+    const children = joinFolders(item.children)
+    const [only] = children
+    return children.length === 1 && only.type === 'folder'
+      ? { ...only, filename: `${item.filename}/${only.filename}` }
+      : { ...item, children }
+  })
+
+// Finds the name of an entity at the start of the files and folders that the
+// generator makes for it. DemoApplication is not one of an entity called Demo.
+export const matchEntity = names =>
+  names.length > 0
+    ? new RegExp(
+        `^(${names
+          .map(escapeRegExp)
+          .join(
+            '|'
+          )})(?=$|\\.(java|js)$|(Web|GraphQl)?Controller\\.|(Mcp)?Service\\.|Repository\\.)`,
+        'i'
+      )
+    : /$^/
+
+// The templates only have the entity in the name of their folder.
+export const isOfEntity = ({ filename, path }, pattern) =>
+  pattern.test(filename) ||
+  (filename.endsWith('.html') && pattern.test(path.split('/').at(-2)))
 
 export const findRoot = zip => {
   const root = Object.keys(zip.files).filter(filename => {

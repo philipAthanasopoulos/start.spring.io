@@ -3,12 +3,12 @@ import PropTypes from 'prop-types'
 import get from 'lodash/get'
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { CSSTransition, TransitionGroup } from 'react-transition-group'
+import { BiX } from 'react-icons/bi'
 import { clearAllBodyScrollLocks, disableBodyScroll } from 'body-scroll-lock'
 
 import Item from './Item'
 import useWindowsUtils from '../../utils/WindowsUtils'
 import { AppContext } from '../../reducer/App'
-import { IconTimes } from '../icons'
 import { InitializrContext } from '../../reducer/Initializr'
 import { Overlay } from '../form'
 
@@ -30,7 +30,6 @@ function Dialog({ onClose }) {
   const windowsUtils = useWindowsUtils()
   const wrapper = useRef(null)
   const input = useRef(null)
-  const dialog = useRef(null)
 
   const { values, dispatch } = useContext(InitializrContext)
   const [query, setQuery] = useState('')
@@ -134,15 +133,8 @@ function Dialog({ onClose }) {
   }
 
   const updateScroll = () => {
-    const wrapperElement = get(wrapper, 'current')
-    const dialogElement = get(dialog, 'current')
-    const selectedElement =
-      wrapperElement.querySelector('a.selected').parentElement
-    const position = selectedElement.offsetTop - wrapperElement.scrollTop
-    if (position - 50 < 0 || position > dialogElement.clientHeight - 160) {
-      const top = query.trim() === '' ? 50 : 10
-      wrapperElement.scrollTop = selectedElement.offsetTop - top
-    }
+    const option = wrapper.current.querySelector('[aria-selected=true]')
+    if (option) option.scrollIntoView({ block: 'nearest' })
   }
 
   const onKeyDown = event => {
@@ -153,9 +145,7 @@ function Dialog({ onClose }) {
     switch (event.keyCode) {
       case 40: // Down
         event.preventDefault()
-        setSelected(
-          Math.min(selected + 1, result.length - 1, result.length - 1)
-        )
+        setSelected(Math.max(Math.min(selected + 1, result.length - 1), 0))
         setTimeout(() => {
           updateScroll()
         })
@@ -216,7 +206,7 @@ function Dialog({ onClose }) {
             classNames='dialog-dependencies'
             timeout={300}
           >
-            <div className='dialog-dependencies' ref={dialog}>
+            <div className='dialog-dependencies'>
               <div className='control-input'>
                 <input
                   className='input'
@@ -230,25 +220,36 @@ function Dialog({ onClose }) {
                   }}
                   autoComplete='off'
                   id='input-quicksearch'
+                  role='combobox'
+                  aria-label='Search dependencies'
+                  aria-expanded
+                  aria-controls='dependency-options'
+                  aria-activedescendant={
+                    result[selected]
+                      ? `option-${result[selected].id}`
+                      : undefined
+                  }
                   onKeyDown={onKeyDown}
                 />
-                <div className='is-mobile'>
-                  <a
-                    href='/#'
-                    onClick={e => {
-                      e.preventDefault()
-                      onClose()
-                    }}
-                    className='close'
-                  >
-                    <IconTimes />
-                  </a>
-                </div>
                 <span className='help'>
-                  Press {windowsUtils.symb} for multiple adds{' '}
+                  Hold {windowsUtils.symb} to add several
                 </span>
+                <button
+                  type='button'
+                  className='icon-button'
+                  title='Close'
+                  aria-label='Close'
+                  onClick={onClose}
+                >
+                  <BiX />
+                </button>
               </div>
-              <ul ref={wrapper}>
+              <ul
+                ref={wrapper}
+                id='dependency-options'
+                role='listbox'
+                aria-label='Dependencies'
+              >
                 {query.trim()
                   ? result.map((item, index) => (
                       <Item
@@ -268,9 +269,9 @@ function Dialog({ onClose }) {
                       />
                     ))
                   : groups.map(group => (
-                      <>
-                        <li key={group.group} className='group-title'>
-                          <span>{group.group}</span>
+                      <React.Fragment key={group.group}>
+                        <li role='presentation' className='group-title'>
+                          {group.group}
                         </li>
                         {group.items.map(itemGroup => {
                           currentIndex = +`${currentIndex + 1}`
@@ -293,8 +294,13 @@ function Dialog({ onClose }) {
                             />
                           )
                         })}
-                      </>
+                      </React.Fragment>
                     ))}
+                {query.trim() && result.length === 0 && (
+                  <li role='presentation' className='page-note'>
+                    Nothing found for “{query.trim()}”.
+                  </li>
+                )}
               </ul>
             </div>
           </CSSTransition>

@@ -13,10 +13,10 @@ import 'prismjs/components/prism-git'
 import 'prismjs/components/prism-hcl'
 import 'prismjs/components/prism-markup'
 
-function Code({ item }) {
+function Code({ item, isSource }) {
   const code = get(item, 'content', '').replace(/\t/g, '  ')
   const language = get(item, 'language')
-  if (language === 'markdown' && !get(item, 'force', false)) {
+  if (language === 'markdown' && !isSource) {
     return (
       <div className='markdown'>
         <ReactMarkdown linkTarget='_blank'>{code}</ReactMarkdown>
@@ -27,11 +27,8 @@ function Code({ item }) {
     // eslint-disable-next-line no-undef
     <Highlight Prism={Prism} code={code} language={language}>
       {({ className, style, tokens, getLineProps, getTokenProps }) => {
-        let groupLine = tokens.length > 9 ? '2' : '1'
-        groupLine = tokens.length > 99 ? '3' : groupLine
-        groupLine = tokens.length > 999 ? '4' : groupLine
         return (
-          <pre className={`${className} line-${groupLine}`} style={style}>
+          <pre className={className} style={style}>
             {tokens.map((line, i) => {
               const props = getLineProps({ line, key: i })
               return (
@@ -65,17 +62,17 @@ function Code({ item }) {
 Code.defaultProps = {
   item: {
     content: '',
-    force: false,
     language: 'md',
   },
+  isSource: false,
 }
 
 Code.propTypes = {
   item: PropTypes.shape({
     content: PropTypes.string,
-    force: PropTypes.bool,
     language: PropTypes.string,
   }),
+  isSource: PropTypes.bool,
 }
 
 export default Code

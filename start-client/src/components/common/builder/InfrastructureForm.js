@@ -17,6 +17,7 @@ import databases, {
   hasCloudDatabase,
   otherDrivers,
 } from './databases'
+import writeClasses from './writeClasses'
 import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
 import { Radio } from '../form'
@@ -198,7 +199,17 @@ function InfrastructureForm() {
           other={otherNames}
           project={get(values, 'project')}
           artifact={get(values, 'meta.artifact')}
-          hasRedis={get(cache, 'key') === 'cache-redis'}
+          cache={cache}
+          classes={
+            selected || others.length > 0
+              ? writeClasses({
+                  ...values,
+                  isTransactional,
+                  locking,
+                  hasCache: !!cache,
+                })
+              : []
+          }
           hasTerraform={cloud === 'AWS'}
         />
       </div>
