@@ -27,9 +27,12 @@ export const columnTypes = {
   File: 'binary',
 }
 
+// Splits a name like OrderItem in the words that the API sees in it.
+export const separate = (name, separator) =>
+  name.replace(/([a-z\d])([A-Z])(?=[a-z\d])/g, `$1${separator}$2`).toLowerCase()
+
 // firstName becomes first_name, as Spring Boot does it.
-export const toColumn = name =>
-  name.replace(/([a-z\d])([A-Z])(?=[a-z\d])/g, '$1_$2').toLowerCase()
+export const toColumn = name => separate(name, '_')
 
 // The class OrderItem becomes order_item_id, and many of them order_items_id.
 const toKey = name => `${toColumn(lowerFirst(name))}_id`
@@ -37,9 +40,9 @@ const toManyKey = name => `${toColumn(plural(lowerFirst(name)))}_id`
 
 const toTable = name => plural(name.toLowerCase())
 
-const typeOfId = ({ fields }) => {
-  const id = fields.find(([name]) => name === 'id')
-  return id ? columnTypes[id[1]] || '' : 'bigint'
+const typeOfKey = ({ fields, key = 'id' }) => {
+  const field = fields.find(([name]) => name === key)
+  return field ? columnTypes[field[1]] || '' : 'bigint'
 }
 
 // Turns the classes into the tables of the generated project. A link becomes a
@@ -47,12 +50,12 @@ const typeOfId = ({ fields }) => {
 // tell how many rows there can be at each end: 'one', 'maybe' (none or one) or
 // 'many' (any number).
 export default function toTables(classes, links) {
-  const tables = classes.map(({ name, fields }) => ({
+  const tables = classes.map(({ name, fields, key = 'id' }) => ({
     name: name ? toTable(name) : 'Unnamed',
     columns: fields.map(([field, type]) => ({
       name: toColumn(field),
       type: columnTypes[type] || '',
-      key: field === 'id' ? 'PK' : '',
+      key: field === key ? 'PK' : '',
     })),
   }))
 
@@ -62,7 +65,7 @@ export default function toTables(classes, links) {
     else
       tables[table].columns.push({
         name,
-        type: typeOfId(classes[target]),
+        type: typeOfKey(classes[target]),
         key: 'FK',
       })
   }

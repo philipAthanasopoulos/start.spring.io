@@ -15,14 +15,22 @@ const orderItem = {
 describe('getTools', () => {
   it('should name the tools like the API does', () => {
     expect(getTools(orderItem).map(({ name }) => name)).toEqual([
-      'get-orderitems',
-      'get-orderitem-by-id',
-      'create-orderitem',
-      'delete-orderitem-by-id',
+      'get-order-items',
+      'get-order-item-by-id',
+      'create-order-item',
+      'update-order-item',
+      'delete-order-item-by-id',
     ])
     expect(getTools({ ...orderItem, className: 'Category' })[0].name).toBe(
       'get-categories'
     )
+  })
+
+  it('should only have the chosen ones, always in the same order', () => {
+    const mcpOperations = ['DELETE', 'GET_ALL']
+    expect(
+      getTools({ ...orderItem, mcpOperations }).map(({ name }) => name)
+    ).toEqual(['get-order-items', 'delete-order-item-by-id'])
   })
 
   it('should ask in plain words', () => {
@@ -30,14 +38,43 @@ describe('getTools', () => {
       'Show me all order items',
       'Find order item 2',
       'Add a new order item with gift note “gift note 4”',
+      'Change the gift note of order item 2 to “gift note 4”',
       'Delete order item 2',
     ])
   })
 
   it('should create with every field but the id', () => {
-    expect(getTools(orderItem)[2].values).toEqual([
+    const [, , create] = getTools(orderItem)
+    expect(create.values).toEqual([
       ['quantity', '2'],
       ['giftNote', 'gift note 4'],
+    ])
+    expect(create.rows[0][0]).toEqual(['id', '4'])
+  })
+
+  it('should create with a key that the database does not make', () => {
+    const isbn = { ...field('isbn', 'java.lang.String'), primaryKey: true }
+    const fields = [field('id', 'java.lang.Long'), isbn]
+    const [, one, create] = getTools({ ...orderItem, fields })
+    expect(one.values).toEqual([['isbn', '9780000000002']])
+    expect(create.values).toEqual([
+      ['isbn', '9780000000004'],
+      ['id', '2'],
+    ])
+  })
+
+  it('should only change one field in an update', () => {
+    const { values, rows } = getTools(orderItem)[3]
+    expect(values).toEqual([
+      ['id', '2'],
+      ['giftNote', 'gift note 4'],
+    ])
+    expect(rows).toEqual([
+      [
+        ['id', '2'],
+        ['quantity', '3'],
+        ['giftNote', 'gift note 4'],
+      ],
     ])
   })
 
@@ -53,14 +90,23 @@ describe('getTools', () => {
 
   it('should work with only an id', () => {
     const fields = [field('code', 'java.util.UUID')]
-    const [all, , create, remove] = getTools({ ...orderItem, fields })
+    const [all, , create, update, remove] = getTools({ ...orderItem, fields })
     expect(all.rows).toHaveLength(3)
     expect(create).toMatchObject({ ask: 'Add a new order item', values: [] })
+    expect(update).toMatchObject({
+      reply: 'There is nothing to change in order item 16fd2706.',
+      rows: [],
+    })
     expect(remove.values).toEqual([['code', '16fd2706']])
   })
 })
 
 describe('hasTools', () => {
+  it('should need an operation', () => {
+    expect(hasTools({ ...orderItem, mcpOperations: ['CREATE'] })).toBe(true)
+    expect(hasTools({ ...orderItem, mcpOperations: [] })).toBe(false)
+  })
+
   it('should need a controller', () => {
     expect(hasTools(orderItem)).toBe(true)
     expect(hasTools({ ...orderItem, generateRestController: false })).toBe(

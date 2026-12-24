@@ -3,7 +3,10 @@ import get from 'lodash/get'
 import set from 'lodash/set'
 import React, { useReducer } from 'react'
 
+import { caches, getCache } from '../common/builder/databases'
+import { mcpServer } from '../common/builder/mcpTools'
 import { getShareUrl, parseParams } from '../utils/ApiUtils'
+import { findKey } from '../utils/PrimaryKey'
 
 export const defaultInitializrContext = {
   values: {
@@ -72,6 +75,19 @@ export const hasSavedWork = () =>
       (fields || []).some(({ fieldName }) => fieldName && fieldName !== 'id')
   )
 
+// Entities that were saved before you could choose a key have none marked.
+const markKey = entity => {
+  const key = findKey(entity.fields || [])
+  return key && !key.primaryKey
+    ? {
+        ...entity,
+        fields: entity.fields.map(field =>
+          field === key ? { ...field, primaryKey: true } : field
+        ),
+      }
+    : entity
+}
+
 const getPersistedOrDefault = json => {
   const values = {
     project:
@@ -79,10 +95,11 @@ const getPersistedOrDefault = json => {
     language:
       localStorage.getItem('language') || get(json, 'defaultValues').language,
     boot: get(json, 'defaultValues').boot,
-    domainClassDescriptions:
+    domainClassDescriptions: (
       getJsonItem('domainClassDescriptions') ||
       get(json, 'defaultValues').domainClassDescriptions ||
-      [],
+      []
+    ).map(markKey),
     associationDescriptions:
       getJsonItem('associationDescriptions') ||
       get(json, 'defaultValues').associationDescriptions ||
@@ -99,14 +116,22 @@ const getPersistedOrDefault = json => {
       java:
         localStorage.getItem('java') || get(json, 'defaultValues.meta').java,
     },
-    dependencies: localStorage.getItem('database')
-      ? [
-          localStorage.getItem('database'),
-          'data-jpa',
-          `${localStorage.getItem('database')}`,
-        ]
-      : [],
+    dependencies: [
+      ...(localStorage.getItem('database')
+        ? [
+            localStorage.getItem('database'),
+            'data-jpa',
+            `${localStorage.getItem('database')}`,
+          ]
+        : []),
+      ...(localStorage.getItem('mcpServer') === 'true' ? [mcpServer] : []),
+      ...caches
+        .map(({ key }) => key)
+        .filter(key => key === localStorage.getItem('caching')),
+    ],
     database: localStorage.getItem('database'),
+    transactional: localStorage.getItem('transactional') === 'true',
+    locking: localStorage.getItem('locking') || 'NONE',
     useLombok: localStorage.getItem('useLombok') === 'true',
   }
   const checks = ['project', 'language', 'meta.java', 'meta.packaging']
@@ -152,7 +177,21 @@ const persist = values => {
   if (get(values, 'useLombok') !== undefined) {
     localStorage.setItem('useLombok', get(values, 'useLombok'))
   }
+  if (get(values, 'transactional') !== undefined) {
+    localStorage.setItem('transactional', get(values, 'transactional'))
+  }
+  if (get(values, 'locking')) {
+    localStorage.setItem('locking', get(values, 'locking'))
+  }
+  localStorage.setItem('caching', get(getCache(values), 'key', ''))
+  localStorage.setItem(
+    'mcpServer',
+    get(values, 'dependencies', []).includes(mcpServer)
+  )
 }
+
+const withoutCaches = dependencies =>
+  dependencies.filter(id => !caches.some(({ key }) => key === id))
 
 export function reducer(state, action) {
   switch (action.type) {
@@ -223,6 +262,7 @@ export function reducer(state, action) {
       const dependency = get(action, 'payload.id')
       const values = { ...get(state, 'values') }
       values.dependencies = [...get(values, 'dependencies'), dependency]
+      persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
     case 'REMOVE_DEPENDENCY': {
@@ -231,6 +271,7 @@ export function reducer(state, action) {
       values.dependencies = [
         ...get(values, 'dependencies').filter(dep => dep !== dependency),
       ]
+      persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
     case 'CLEAR_WARNINGS': {
@@ -244,6 +285,7 @@ export function reducer(state, action) {
           {
             fieldName: 'id',
             classType: 'java.lang.Long',
+            primaryKey: true,
           },
         ],
         generateRestController: false,
@@ -511,12 +553,24 @@ export function reducer(state, action) {
           updatedDependencies.push(jpaId)
         }
       } else {
-        // Remove JPA dependency when no database is selected
-        updatedDependencies = updatedDependencies.filter(dep => dep !== jpaId)
+        // Remove what only works with a database when none is selected
+        updatedDependencies = withoutCaches(updatedDependencies).filter(
+          dep => dep !== jpaId
+        )
       }
 
       values.database = database
       values.dependencies = updatedDependencies
+      persist(values)
+      return { ...state, values, share: getShareUrl(values) }
+    }
+    case 'SELECT_CACHE': {
+      const cache = get(action, 'payload.cache')
+      const values = { ...get(state, 'values') }
+      values.dependencies = [
+        ...withoutCaches(get(values, 'dependencies', [])),
+        ...(cache ? [cache] : []),
+      ]
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }

@@ -2,9 +2,17 @@ import PropTypes from 'prop-types'
 import React, { useContext, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import get from 'lodash/get'
-import { BiPlus, BiSearch, BiTrash, BiX } from 'react-icons/bi'
+import {
+  BiKey,
+  BiPlus,
+  BiSearch,
+  BiSolidKey,
+  BiTrash,
+  BiX,
+} from 'react-icons/bi'
 import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
+import { findKey, isGenerated } from '../../utils/PrimaryKey'
 import useRows from '../../utils/Rows'
 import { Button } from '../form'
 import ConfirmDialog from './ConfirmDialog'
@@ -157,9 +165,28 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
     else rows.list.current.children[blank].querySelector('input').focus()
   }
 
-  const idIndex = description.fields.findIndex(
-    ({ fieldName }) => fieldName === 'id'
-  )
+  const primaryKey = findKey(description.fields)
+
+  const handleChooseKey = fieldIndex => {
+    dispatchInitializr({
+      type: 'UPDATE_DOMAIN_CLASS',
+      payload: {
+        index,
+        field: 'fields',
+        value: description.fields.map((field, i) => ({
+          ...field,
+          primaryKey: i === fieldIndex,
+        })),
+      },
+    })
+  }
+
+  const describeKey = field => {
+    if (field !== primaryKey) return 'Make this the primary key'
+    return isGenerated(field)
+      ? 'Primary key, filled in by the database'
+      : 'Primary key, which you give to every new record yourself'
+  }
 
   const handleToggleRestController = event => {
     dispatchInitializr({
@@ -217,6 +244,16 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
       <div ref={rows.list}>
         {description.fields.map((field, fieldIndex) => (
           <div key={fieldIndex} className='domain-row domain-field'>
+            <button
+              type='button'
+              className='icon-button key-button'
+              onClick={() => handleChooseKey(fieldIndex)}
+              title={describeKey(field)}
+              aria-label={`Primary key: ${field.fieldName || 'unnamed field'}`}
+              aria-pressed={field === primaryKey}
+            >
+              {field === primaryKey ? <BiSolidKey /> : <BiKey />}
+            </button>
             <NameInput
               id={`input-fieldName-${index}-${fieldIndex}`}
               label='Field name'
@@ -231,8 +268,8 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
               value={field.classType || ''}
               onChange={value => handleFieldTypeChange(value, fieldIndex)}
             />
-            {/* Without an id the project does not start. */}
-            {fieldIndex !== idIndex && (
+            {/* Without a primary key the project does not start. */}
+            {field !== primaryKey && (
               <button
                 type='button'
                 className='icon-button'
@@ -290,6 +327,7 @@ Entity.propTypes = {
       PropTypes.shape({
         fieldName: PropTypes.string,
         classType: PropTypes.string,
+        primaryKey: PropTypes.bool,
       })
     ),
     generateRestController: PropTypes.bool,

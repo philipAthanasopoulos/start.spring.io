@@ -15,7 +15,7 @@ const tabs = [
   { key: 'infrastructure', text: 'Infrastructure', Icon: FaServer },
   { key: 'entities', text: 'Entities', Icon: FaShapes },
   { key: 'diagram', text: 'Diagram', Icon: BsDiagram2Fill, badge: 'New' },
-  { key: 'mcp', text: 'MCP server', Icon: VscMcp, badge: 'Soon' },
+  { key: 'mcp', text: 'MCP server', Icon: VscMcp, badge: 'New' },
 ]
 
 function Navbar() {

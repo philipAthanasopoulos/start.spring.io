@@ -26,7 +26,7 @@ export const toEntities = ({ cls, relation, third, rest, web }) => {
   const make = (className, ...names) => ({
     className,
     fields: [
-      { fieldName: 'id', classType: 'java.lang.Long' },
+      { fieldName: 'id', classType: 'java.lang.Long', primaryKey: true },
       ...names.map(fieldName => ({ fieldName, classType: 'java.lang.String' })),
     ],
     generateRestController: rest,

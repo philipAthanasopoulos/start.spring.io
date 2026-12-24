@@ -15,6 +15,8 @@ import colors from './colors'
 import kinds from './kinds'
 import layout, { withoutBetween } from './layout'
 import toTables from './tables'
+import { findKey } from '../../utils/PrimaryKey'
+import { getLocking } from '../builder/databases'
 import { AppContext } from '../../reducer/App'
 import { ClassBox, ClassEnd } from './ClassShapes'
 import { InitializrContext } from '../../reducer/Initializr'
@@ -213,10 +215,12 @@ export default function Diagram() {
 
   const entities = get(values, 'domainClassDescriptions')
   const associations = get(values, 'associationDescriptions')
+  const hasVersion = getLocking(values) === 'OPTIMISTIC'
 
   const { classes, classLinks, tables, tableLinks, missing } = useMemo(() => {
     const named = (entities || []).map(({ className, fields }) => ({
       name: className || '',
+      key: get(findKey(fields || []), 'fieldName'),
       fields: (fields || [])
         .filter(field => field.fieldName)
         .map(({ fieldName, classType }) => [
@@ -233,7 +237,12 @@ export default function Diagram() {
         kind: kinds[assotiationType],
       }))
       .filter(({ from, to, kind }) => from >= 0 && to >= 0 && kind)
-    const made = toTables(named, found)
+    // Optimistic locking gives every table this column.
+    const version = hasVersion ? [['version', 'Long']] : []
+    const made = toTables(
+      named.map(item => ({ ...item, fields: [...item.fields, ...version] })),
+      found
+    )
     return {
       missing: (associations || []).length - found.length,
       classes: named.map(({ name, fields }) => ({
@@ -244,7 +253,7 @@ export default function Diagram() {
       tables: made.tables,
       tableLinks: made.links,
     }
-  }, [entities, associations])
+  }, [entities, associations, hasVersion])
 
   // Both types share one plan with room for either, so that nothing moves when
   // the type changes. A class and its table have the same position in the lists.

@@ -532,11 +532,10 @@ function Homepage() {
 
         <section className='home-mcp'>
           <div>
-            <h2>Coming soon: ask your project in plain words</h2>
+            <h2>Ask your project in plain words</h2>
             <p>
-              With an MCP server, assistants like Claude and Copilot will be
-              able to work with the data in your project. Choose a tool to see
-              how.
+              With an MCP server, assistants like Claude and Copilot can work
+              with the data in your project. Choose a tool to see how.
             </p>
           </div>
           <McpStage key={cls} entity={example.domainClassDescriptions[0]} />

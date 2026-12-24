@@ -361,6 +361,8 @@ describe('getProject', () => {
     expect(getSent()).toEqual({
       domainClassDescriptions: [],
       associationDescriptions: [],
+      transactional: false,
+      locking: 'NONE',
       ...project,
     })
   }
@@ -403,7 +405,7 @@ describe('getProject', () => {
     const values = {
       project: 'foo1',
       language: 'foo2',
-      boot: 'foo3',
+      boot: '4.2.1',
       meta: {
         packaging: 'foo4',
         java: 'foo5',
@@ -413,11 +415,19 @@ describe('getProject', () => {
         description: 'foo9',
         packageName: 'foo10',
       },
-      dependencies: ['foo11', 'foo12'],
+      dependencies: ['foo11', 'foo12', 'foo13'],
     }
-    getProject(values, [{ id: 'foo11' }])
+    getProject(values, [
+      { id: 'foo11' },
+      { id: 'foo12', versionRange: '[3.0.0,4.0.0)' },
+    ])
     expect(fetch.mock.calls.length).toEqual(1)
-    expectSent({ ...details, dependencies: ['foo11', ...added] })
+    // foo12 is for another version, and foo13 is newer than the list.
+    expectSent({
+      ...details,
+      bootVersion: '4.2.1',
+      dependencies: ['foo11', 'foo13', ...added],
+    })
   })
 
   it('should leave out what has no value, for the defaults of the API', () => {
@@ -453,6 +463,23 @@ describe('getProject', () => {
     getProject(values, [])
     expect(fetch.mock.calls.length).toEqual(1)
     expectSent({ ...details, dependencies: [...added] })
+  })
+
+  it('should only send transactions and locking with an SQL database', () => {
+    const values = {
+      dependencies: ['h2'],
+      transactional: true,
+      locking: 'OPTIMISTIC',
+    }
+    getProject(values, [])
+    expect(getSent()).toMatchObject({
+      transactional: true,
+      locking: 'OPTIMISTIC',
+    })
+    fetch.resetMocks()
+    fetch.mockResponseOnce(JSON.stringify({}))
+    getProject({ ...values, dependencies: ['web'] }, [])
+    expect(getSent()).toMatchObject({ transactional: false, locking: 'NONE' })
   })
 
   it('should leave out unfinished relationships', () => {

@@ -79,6 +79,23 @@ describe('toTables', () => {
     ])
   })
 
+  it('should link to the primary key that was chosen', () => {
+    const fields = [
+      ['id', 'Long'],
+      ['isbn', 'String'],
+    ]
+    const { tables } = toTables(
+      [{ name: 'Book', key: 'isbn', fields }, entity('Review')],
+      [{ from: 1, to: 0, kind: kinds.MANY_TO_ONE }]
+    )
+    expect(tables[0].columns.map(({ key }) => key)).toEqual(['', 'PK'])
+    expect(tables[1].columns[1]).toEqual({
+      name: 'book_id',
+      type: 'varchar',
+      key: 'FK',
+    })
+  })
+
   it('should split the words of a foreign key', () => {
     const { tables } = draw(
       ['OrderItem', 'Dish'],

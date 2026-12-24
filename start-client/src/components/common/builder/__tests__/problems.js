@@ -41,6 +41,37 @@ describe('findProblems', () => {
     expect(count([{ className: 'Date', fields: [field('id'), date] }])).toBe(1)
   })
 
+  it('should find an entity without a primary key', () => {
+    const isbn = { ...field('isbn'), primaryKey: true }
+    const nameless = { ...field(''), primaryKey: true }
+    const of = fields => count([{ className: 'Book', fields }])
+    expect(of([field('title'), isbn])).toBe(0)
+    expect(of([field('title')])).toBe(1)
+    expect(of([field('id'), nameless])).toBe(1)
+  })
+
+  it('should find names that the chosen options use', () => {
+    const check = (className, name, values) =>
+      findProblems({
+        domainClassDescriptions: [
+          { ...entity(className, name), generateRestController: true },
+        ],
+        ...values,
+      }).count
+    const optimistic = { dependencies: ['h2'], locking: 'OPTIMISTIC' }
+    const pessimistic = { dependencies: ['h2'], locking: 'PESSIMISTIC' }
+    expect(check('Book', 'version', optimistic)).toBe(1)
+    expect(check('Version', 'name', optimistic)).toBe(1)
+    expect(check('Version', 'version', pessimistic)).toBe(0)
+    expect(check('Lock', 'name', pessimistic)).toBe(1)
+    expect(check('Lock', 'version', { ...optimistic, dependencies: [] })).toBe(
+      0
+    )
+    const mcp = { dependencies: ['spring-ai-mcp-server'] }
+    expect(check('Component', 'name', mcp)).toBe(1)
+    expect(check('Component', 'name', {})).toBe(0)
+  })
+
   it('should find field names that break the project', () => {
     ;['first name', '1st', 'class'].forEach(name =>
       expect(count([entity('Book', name)])).toBe(1)

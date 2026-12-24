@@ -1,6 +1,7 @@
 import { BiLogoMicrosoft } from 'react-icons/bi'
 import { GrMysql, GrOracle } from 'react-icons/gr'
-import { SiMariadb, SiPostgresql, SiSqlite } from 'react-icons/si'
+import { LuCoffee } from 'react-icons/lu'
+import { SiMariadb, SiPostgresql, SiRedis, SiSqlite } from 'react-icons/si'
 
 // The keys are the ids of the drivers on the server. `url` is where one that
 // runs on your own computer is found by default.
@@ -68,5 +69,37 @@ export const otherDrivers = {
   derby: 'Derby',
   db2: 'Db2',
 }
+
+// Where the project keeps records that were read. The keys are the ids of the
+// dependencies on the server, which uses the first one if both are there.
+export const caches = [
+  {
+    key: 'cache-redis',
+    text: 'Redis',
+    Icon: SiRedis,
+    color: '#ff4438',
+    note: 'Records that were read stay in Redis, which several copies of the project can share. Start Redis before the project.',
+  },
+  {
+    key: 'cache-caffeine',
+    text: 'Caffeine',
+    Icon: LuCoffee,
+    color: '#a9713f',
+    note: 'Records that were read stay in the memory of the project. If you run several copies at once, choose Redis, because each copy would have a cache of its own.',
+  },
+]
+
+export const getCache = ({ dependencies = [] }) =>
+  caches.find(({ key }) => dependencies.includes(key))
+
+export const hasSql = dependencies =>
+  [...databases.map(({ key }) => key), ...Object.keys(otherDrivers)].some(id =>
+    dependencies.includes(id)
+  )
+
+// How the project keeps two changes of the same record apart. The choice is
+// kept while there is no database, but not used.
+export const getLocking = ({ dependencies = [], locking }) =>
+  (hasSql(dependencies) && locking) || 'NONE'
 
 export default databases

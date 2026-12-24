@@ -35,7 +35,7 @@ export const writeConnection = (database, name) =>
     ...(database.isFile ? [] : ['«username»', '«password»'])
   )
 
-function CopyButton({ text }) {
+export function CopyButton({ text }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return undefined
@@ -61,6 +61,7 @@ export default function ConnectionPreview({
   other,
   project,
   artifact,
+  hasRedis,
 }) {
   if (!database) {
     return (
@@ -78,14 +79,19 @@ export default function ConnectionPreview({
     )
   }
   const name = (artifact || '').replace(/\W+/g, '_') || 'demo'
-  const settings = writeConnection(database, name)
+  const settings = [
+    writeConnection(database, name),
+    ...(hasRedis ? ['REDIS_URL=redis://«localhost:6379»'] : []),
+  ].join('\n')
   return (
     <aside className='project-preview is-needed' aria-live='polite'>
       <section>
         <h3>Connect to {database.text}</h3>
         <p>
           {database.isFile
-            ? 'Set these environment variables before you start the project. It creates the file itself, so there is nothing to install.'
+            ? `Set these environment variables before you start the project. It creates the file itself${
+                hasRedis ? '.' : ', so there is nothing to install.'
+              }`
             : 'Set these environment variables before you start the project. Change the highlighted parts to match your database.'}
         </p>
         <MarkedCode>{settings}</MarkedCode>
@@ -107,6 +113,7 @@ ConnectionPreview.defaultProps = {
   other: '',
   project: '',
   artifact: '',
+  hasRedis: false,
 }
 
 ConnectionPreview.propTypes = {
@@ -120,4 +127,5 @@ ConnectionPreview.propTypes = {
   other: PropTypes.string,
   project: PropTypes.string,
   artifact: PropTypes.string,
+  hasRedis: PropTypes.bool,
 }

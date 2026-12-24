@@ -3,6 +3,7 @@ import querystring from 'querystring'
 import set from 'lodash/set'
 
 import Extend from '../../Extend.json'
+import { getLocking, hasSql } from '../common/builder/databases'
 import { isInRange, parseReleases, parseVersion } from './Version'
 
 const PROPERTIES_MAPPING_URL = {
@@ -285,18 +286,24 @@ export const getProject = function getProject(values, config) {
       packaging: get(values, 'meta.packaging'),
       javaVersion: get(values, 'meta.java'),
       dependencies: [
-        ...get(values, 'dependencies', []).filter(dependency =>
-          isValidDependency(
-            get(values, 'boot'),
-            config.find(it => it.id === dependency)
+        // One that is not in the list goes along, because the list can be older
+        // than the API. Left out, a choice would get lost without a word.
+        ...get(values, 'dependencies', []).filter(id => {
+          const dependency = config.find(it => it.id === id)
+          return (
+            !dependency || isValidDependency(get(values, 'boot'), dependency)
           )
-        ),
+        }),
         // Every project gets these.
         'thymeleaf',
         'web',
         'lombok',
         'jpa',
       ],
+      transactional:
+        hasSql(get(values, 'dependencies', [])) &&
+        !!get(values, 'transactional'),
+      locking: getLocking(values),
       // The API refuses blank rows.
       domainClassDescriptions: entities
         .filter(

@@ -1,7 +1,12 @@
 import plural from '../UmlGraph/plural'
+import { separate } from '../UmlGraph/tables'
+import { findKey, isGenerated } from '../../utils/PrimaryKey'
+
+// The dependency that gives a project its MCP server.
+export const mcpServer = 'spring-ai-mcp-server'
 
 // 'OrderItem' reads as 'order item'.
-const words = name => name.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase()
+const words = name => separate(name, ' ')
 
 const people =
   /(author|customer|user|person|employee|student|teacher|member|reader|owner|patient|doctor)$/i
@@ -54,18 +59,36 @@ const getSample = (className, { fieldName, classType }, row) => {
 export const getNamedFields = ({ fields }) =>
   (fields || []).filter(({ fieldName }) => fieldName)
 
+// What an assistant can do with an entity. The keys are those of the API.
+export const operations = [
+  { key: 'GET_ALL', text: 'Get all' },
+  { key: 'GET_BY_ID', text: 'Get one' },
+  { key: 'CREATE', text: 'Create' },
+  { key: 'UPDATE', text: 'Update' },
+  { key: 'DELETE', text: 'Delete' },
+]
+
+// The ones that are chosen for an entity, which are all of them at first.
+export const getOperations = ({ mcpOperations }) =>
+  operations
+    .map(({ key }) => key)
+    .filter(key => !mcpOperations || mcpOperations.includes(key))
+
+export const hasController = entity =>
+  !!(entity.generateRestController || entity.generateFrontendController)
+
 // Like the API, which gives tools to an entity that has a controller.
 export const hasTools = entity =>
-  !!(entity.generateRestController || entity.generateFrontendController)
+  hasController(entity) && getOperations(entity).length > 0
 
 // The tools have the names that the API writes in the project. What is asked
 // and answered is an example.
 export default function getTools(entity) {
   const { className } = entity
-  const name = className.toLowerCase()
+  const name = separate(className, '-')
   const item = words(className)
   const fields = getNamedFields(entity)
-  const id = fields.find(({ fieldName }) => fieldName === 'id') || fields[0]
+  const id = findKey(fields) || fields[0]
   const others = fields.filter(field => field !== id)
 
   const getRow = row => [
@@ -81,18 +104,23 @@ export default function getTools(entity) {
   ]
   const one = getRow(1)
   const [, idValue] = one[0]
-  const added = getRow(3).slice(1)
+  const [newId, ...added] = getRow(3)
   const text = others.findIndex(({ classType }) => /String$/.test(classType))
+  // What the update changes
+  const [changed, value] = added[Math.max(text, 0)] || []
 
+  const chosen = getOperations(entity)
   return [
     {
-      name: `get-${plural(name)}`,
+      operation: 'GET_ALL',
+      name: `get-${separate(plural(className), '-')}`,
       ask: `Show me all ${plural(item)}`,
       values: [],
       reply: `You have three ${plural(item)}.`,
       rows: [0, 1, 2].map(getRow),
     },
     {
+      operation: 'GET_BY_ID',
       name: `get-${name}-by-id`,
       ask: `Find ${item} ${idValue}`,
       values: [one[0]],
@@ -100,6 +128,7 @@ export default function getTools(entity) {
       rows: [one],
     },
     {
+      operation: 'CREATE',
       name: `create-${name}`,
       ask:
         text < 0
@@ -107,16 +136,33 @@ export default function getTools(entity) {
           : `Add a new ${item} with ${words(added[text][0])} “${
               added[text][1]
             }”`,
-      values: added,
+      values: isGenerated(id) ? added : [newId, ...added],
       reply: `Done. The new ${item} is saved.`,
-      rows: [],
+      rows: [[newId, ...added]],
     },
     {
+      operation: 'UPDATE',
+      name: `update-${name}`,
+      ask: changed
+        ? `Change the ${words(changed)} of ${item} ${idValue} to ${
+            text < 0 ? value : `“${value}”`
+          }`
+        : `Change ${item} ${idValue}`,
+      values: [one[0], ...(changed ? [[changed, value]] : [])],
+      reply: changed
+        ? `Done. This is ${item} ${idValue} now.`
+        : `There is nothing to change in ${item} ${idValue}.`,
+      rows: changed
+        ? [one.map(pair => (pair[0] === changed ? [changed, value] : pair))]
+        : [],
+    },
+    {
+      operation: 'DELETE',
       name: `delete-${name}-by-id`,
       ask: `Delete ${item} ${idValue}`,
       values: [one[0]],
       reply: `Done. I deleted ${item} ${idValue}.`,
       rows: [],
     },
-  ]
+  ].filter(({ operation }) => chosen.includes(operation))
 }

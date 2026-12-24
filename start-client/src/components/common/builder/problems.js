@@ -2,6 +2,9 @@ import lowerFirst from 'lodash/lowerFirst'
 
 import plural from '../UmlGraph/plural'
 import kinds from '../UmlGraph/kinds'
+import { findKey } from '../../utils/PrimaryKey'
+import { getLocking } from './databases'
+import { hasTools, mcpServer } from './mcpTools'
 
 // What would keep the generated project from building or starting. Every rule
 // was found by generating and building a project with such a name.
@@ -22,6 +25,12 @@ const taken = new Set(
   'Controller Entity List Model Repository Service String Table'.split(' ')
 )
 
+const takenByLock = {
+  NONE: [],
+  OPTIMISTIC: ['Version'],
+  PESSIMISTIC: ['Lock', 'Optional', 'Param', 'Query'],
+}
+
 const isName = name => /^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(name)
 const notAName = 'Use only letters and numbers, and start with a letter.'
 const inUse = name => `Java or Spring already uses “${name}”. Try another name.`
@@ -29,7 +38,8 @@ const inUse = name => `Java or Spring already uses “${name}”. Try another na
 // Two names that end up as the same getter.
 const toGetter = name => name[0].toUpperCase() + name.slice(1)
 
-const findInName = ({ className, fields }, others) => {
+const findInName = (entity, others, locking, hasMcp) => {
+  const { className, fields } = entity
   if (!className) {
     // The generator leaves out an entity that has not been started.
     return fields.some(({ fieldName }) => fieldName && fieldName !== 'id')
@@ -40,6 +50,8 @@ const findInName = ({ className, fields }, others) => {
   const lower = className.toLowerCase()
   if (
     taken.has(className) ||
+    takenByLock[locking].includes(className) ||
+    (hasMcp && hasTools(entity) && className === 'Component') ||
     lower === 'id' ||
     // The generated code has a variable with this name in lower case.
     keywords.has(lower) ||
@@ -48,13 +60,17 @@ const findInName = ({ className, fields }, others) => {
     return inUse(className)
   if (others.some(other => other.className?.toLowerCase() === lower))
     return 'Another entity has this name.'
-  if (!fields.some(({ fieldName }) => fieldName === 'id'))
-    return 'Add a field called “id”. Every entity needs one.'
+  if (!findKey(fields))
+    return 'Choose a primary key, with the key next to a field.'
   return ''
 }
 
-const findInField = ({ fieldName, classType }, before) => {
-  if (!fieldName) return ''
+const findInField = (field, before, { className, fields }, locking) => {
+  const { fieldName, classType } = field
+  if (!fieldName)
+    return className && field === findKey(fields)
+      ? 'Give the primary key a name, like “id”.'
+      : ''
   if (!isName(fieldName)) return notAName
   if (keywords.has(fieldName)) return inUse(fieldName)
   if (
@@ -64,6 +80,8 @@ const findInField = ({ fieldName, classType }, before) => {
     )
   )
     return 'Another field has this name.'
+  if (locking === 'OPTIMISTIC' && toGetter(fieldName) === 'Version')
+    return 'Optimistic locking already adds a field with this name.'
   return classType ? '' : 'Choose a type for this field.'
 }
 
@@ -78,10 +96,14 @@ const toLinkFields = ({ firstClassName, secondClassName, assotiationType }) => {
   ]
 }
 
-export default ({
-  domainClassDescriptions: entities = [],
-  associationDescriptions: links = [],
-}) => {
+export default values => {
+  const {
+    domainClassDescriptions: entities = [],
+    associationDescriptions: links = [],
+    dependencies = [],
+  } = values
+  const locking = getLocking(values)
+  const hasMcp = dependencies.includes(mcpServer)
   const getters = Object.fromEntries(
     entities.map(({ className, fields }) => [
       className,
@@ -96,10 +118,12 @@ export default ({
     entities: entities.map((entity, index) => ({
       name: findInName(
         entity,
-        entities.filter((_, i) => i !== index)
+        entities.filter((_, i) => i !== index),
+        locking,
+        hasMcp
       ),
       fields: entity.fields.map((field, i) =>
-        findInField(field, entity.fields.slice(0, i))
+        findInField(field, entity.fields.slice(0, i), entity, locking)
       ),
     })),
     links: links.map(link => {

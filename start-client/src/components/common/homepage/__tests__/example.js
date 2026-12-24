@@ -44,7 +44,7 @@ describe('toEntities', () => {
     expect(author).toEqual({
       className: 'Author',
       fields: [
-        { fieldName: 'id', classType: 'java.lang.Long' },
+        { fieldName: 'id', classType: 'java.lang.Long', primaryKey: true },
         { fieldName: 'name', classType: 'java.lang.String' },
         { fieldName: 'email', classType: 'java.lang.String' },
       ],
