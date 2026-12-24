@@ -2,11 +2,12 @@ import PropTypes from 'prop-types'
 import React, { useContext } from 'react'
 import get from 'lodash/get'
 import { FaAws } from 'react-icons/fa6'
-import { LuBraces, LuCircleSlash } from 'react-icons/lu'
+import { LuBraces, LuCircleSlash, LuDatabaseBackup } from 'react-icons/lu'
 import { SiGooglecloud } from 'react-icons/si'
 import { VscAzure } from 'react-icons/vsc'
 
 import BoxOptions from '../form/BoxOptions'
+import Toggle from '../form/Toggle'
 import ConnectionPreview from './ConnectionPreview'
 import databases, {
   caches,
@@ -135,18 +136,20 @@ function InfrastructureForm() {
                 text='Transactions'
                 note={
                   isTransactional
-                    ? 'Each service method is one transaction. If a part of it fails, none of it is saved.'
+                    ? `Each ${
+                        get(values, 'architecture') === 'MVC'
+                          ? 'controller'
+                          : 'service'
+                      } method is one transaction. If a part of it fails, none of it is saved.`
                     : 'Every save is on its own, also when a method makes several.'
                 }
               >
-                <Radio
+                <Toggle
                   labelledBy='transactions'
-                  options={[
-                    { key: 'off', text: 'Off', disabled: isLocked },
-                    { key: 'on', text: 'On' },
-                  ]}
-                  selected={isTransactional ? 'on' : 'off'}
-                  onChange={key => update({ transactional: key === 'on' })}
+                  checked={isTransactional}
+                  disabled={isLocked}
+                  onChange={transactional => update({ transactional })}
+                  Icon={LuDatabaseBackup}
                 />
               </Row>
               <Row id='locking' text='Locking' note={lockNotes[locking]}>

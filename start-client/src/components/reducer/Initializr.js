@@ -137,6 +137,8 @@ const getPersistedOrDefault = json => {
     transactional: localStorage.getItem('transactional') === 'true',
     locking: localStorage.getItem('locking') || 'NONE',
     cloud: localStorage.getItem('cloud') || 'NONE',
+    architecture: localStorage.getItem('architecture') || 'LAYERED',
+    packageStructure: localStorage.getItem('packageStructure') || 'BY_LAYER',
     useLombok: localStorage.getItem('useLombok') === 'true',
   }
   // Entities that were saved before there was a choice for all can differ.
@@ -200,6 +202,12 @@ const persist = values => {
   }
   if (get(values, 'cloud')) {
     localStorage.setItem('cloud', get(values, 'cloud'))
+  }
+  if (get(values, 'architecture')) {
+    localStorage.setItem('architecture', get(values, 'architecture'))
+  }
+  if (get(values, 'packageStructure')) {
+    localStorage.setItem('packageStructure', get(values, 'packageStructure'))
   }
   localStorage.setItem('caching', get(getCache(values), 'key', ''))
   localStorage.setItem(

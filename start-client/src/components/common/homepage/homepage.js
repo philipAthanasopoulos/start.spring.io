@@ -4,8 +4,10 @@ import PropTypes from 'prop-types'
 import React, { useContext, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
+import Cache from './Cache'
 import Crane, { CraneFigure } from './Crane'
 import Files from './Files'
+import Saves from './Saves'
 import BoxOptions from '../form/BoxOptions'
 import MarkedCode from '../layout/MarkedCode'
 import crane from '../../../images/crane.svg'
@@ -14,13 +16,19 @@ import { AppContext } from '../../reducer/App'
 import { InitializrContext, hasSavedWork } from '../../reducer/Initializr'
 import { isStill } from '../../utils/Rows'
 import kinds, { hasArrow } from '../UmlGraph/kinds'
-import { toEntities, toLinkCode, toNames, toSql } from './example'
+import { toEntities, toGraphQl, toLinkCode, toNames, toSql } from './example'
 import McpStage from '../builder/McpStage'
 import { writeConnection } from '../builder/ConnectionPreview'
 
 // «Marked» words come from the diagram and are highlighted on the sheet.
-const entityCode = (cls, lombok, [, to, label]) => `@Entity${
-  lombok ? '\n@Getter\n@Setter' : ''
+const entityCode = (
+  cls,
+  lombok,
+  [, to, label],
+  hasVersion,
+  hasCache
+) => `@Entity${lombok ? '\n@Getter\n@Setter' : ''}${
+  hasCache ? '\n@Cacheable' : ''
 }
 public class «${cls}» {
 
@@ -30,23 +38,26 @@ public class «${cls}» {
 
   private String «name»;
   private String «email»;
-
+${hasVersion ? '\n  @Version\n  private Long version;\n' : ''}
   «@${label.replace(/ ./g, ([, letter]) => letter.toUpperCase())}»
   private ${to === '*' ? 'List<«Book»> «books»' : '«Book» «book»'};
 ${lombok ? '' : '\n  // getters and setters\n'}}`
 
-const restCode = ({ cls, item, path, all }) => `@RestController
+const restCode = ({ cls, item, path, all }, hasServices) => `@RestController
 @RequestMapping("/api/«${path}»")
 public class «${cls}»Controller {
 
-  private final «${cls}»Service
-      «${item}»Service;
+  private final «${cls}»${hasServices ? 'Service' : 'Repository'}
+      «${item}»${hasServices ? 'Service' : 'Repository'};
 
   @GetMapping
   public List<«${cls}»>
       getAll«${all}»() {
-    return «${item}»Service
-        .getAll«${all}»();
+    return ${
+      hasServices
+        ? `«${item}»Service\n        .getAll«${all}»()`
+        : `«${item}»Repository\n        .findAll()`
+    };
   }
 
   // create, update, delete
@@ -67,10 +78,12 @@ const viewCode = ({ item, path, all }) => `<h1>List of «${all}»</h1>
   </tr>
 </table>`
 
-function Panel({ title, open = true, lean, children }) {
+function Panel({ title, open = true, lean, isBelow, children }) {
   return (
     <div
-      className={`fold fold-${lean} ${open ? '' : 'is-folded'}`}
+      className={`fold fold-${lean} ${open ? '' : 'is-folded'} ${
+        isBelow ? 'is-below' : ''
+      }`}
       aria-hidden={!open}
     >
       <div className='fold-face'>
@@ -86,6 +99,9 @@ Panel.propTypes = {
   // eslint-disable-next-line react/require-default-props
   open: PropTypes.bool,
   lean: PropTypes.oneOf(['up', 'down']).isRequired,
+  // On the second row, because the first one is full
+  // eslint-disable-next-line react/require-default-props
+  isBelow: PropTypes.bool,
   children: PropTypes.node.isRequired,
 }
 
@@ -184,10 +200,11 @@ function Uml({ names, relation, onRelation, third, onThird, rest }) {
   return (
     <section className='home-uml'>
       <div className='home-uml-text'>
-        <h2>See it as a UML diagram</h2>
+        <h2>Links that are right the first time</h2>
         <p>
-          Link your classes. Bootcrane draws the line and writes the code at
-          both ends.
+          JPA mappings are easy to get wrong. Draw yours in UML and both ends
+          are correct: the owner, the foreign key, and no endless loops in your
+          JSON.
         </p>
         <h3 id='home-link'>{names.cls} to Book</h3>
         <BoxOptions
@@ -263,12 +280,20 @@ function Homepage() {
   const [name, setName] = useState('Author')
   const [hint, setHint] = useState(true)
   const [rest, setRest] = useState(true)
+  const [graphQl, setGraphQl] = useState(true)
   const [web, setWeb] = useState(true)
   const [lombok, setLombok] = useState(false)
   const [useDb, setUseDb] = useState(true)
   const [db, setDb] = useState(databases[0])
+  // Runs without a server of its own
+  const [cache, setCache] = useState('cache-caffeine')
   const [relation, setRelation] = useState('ONE_TO_MANY')
   const [third, setThird] = useState(true)
+  const [choices, setChoices] = useState({
+    architecture: 'LAYERED',
+    packageStructure: 'BY_LAYER',
+    locking: 'OPTIMISTIC',
+  })
   const [landed, setLanded] = useState(isStill)
   const slot = useRef(null)
   const sheet = useRef(null)
@@ -283,7 +308,12 @@ function Homepage() {
     relation,
     rest,
     web,
+    graphQl,
   }
+  const choose = choice => setChoices({ ...choices, ...choice })
+  const hasServices = choices.architecture === 'LAYERED'
+  const hasVersion = choices.locking === 'OPTIMISTIC' && useDb
+  const isFull = rest && web
   const example = toEntities({ ...options, third })
   // The sheet only shows the first two classes.
   const drawn = toEntities({ ...options, third: false })
@@ -291,26 +321,56 @@ function Homepage() {
     toNames(className)
   )
   const layers = [
-    ['Entity', 'Holds the fields and links you drew.', c => [`${c.cls}.java`]],
-    ['Repository', 'Loads and saves it.', c => [`${c.cls}Repository.java`]],
-    ['Service', 'A place for your rules.', c => [`${c.cls}Service.java`]],
-    rest && [
-      'REST controller',
-      'Endpoints that return JSON.',
-      c => [`${c.cls}Controller.java`],
-    ],
-    web && [
-      'Web controller',
-      'Serves the pages below.',
-      c => [`${c.cls}WebController.java`],
-    ],
-    web && [
-      'Pages',
-      'To list, view, add and edit.',
-      c =>
+    {
+      kind: 'Entity',
+      purpose: 'Keys, fields and links, all mapped.',
+      folder: 'domain',
+      files: c => [`${c.cls}.java`],
+    },
+    {
+      kind: 'Repository',
+      purpose: 'Spring Data JPA, ready to query.',
+      folder: 'repositories',
+      files: c => [`${c.cls}Repository.java`],
+    },
+    {
+      kind: 'Service',
+      purpose: 'CRUD done. Just add your rules.',
+      folder: 'services',
+      files: c => [`${c.cls}Service.java`],
+      isLeftOut: !hasServices || !(rest || graphQl || web),
+    },
+    {
+      kind: 'REST controller',
+      purpose: 'Full CRUD, proper 404s included.',
+      folder: 'controllers/api',
+      files: c => [`${c.cls}Controller.java`],
+      isLeftOut: !rest,
+    },
+    {
+      kind: 'GraphQL controller',
+      purpose: 'Every query and mutation, written.',
+      folder: 'controllers/graphql',
+      files: c => [`${c.cls}GraphQlController.java`],
+      isLeftOut: !graphQl,
+    },
+    {
+      kind: 'Web controller',
+      purpose: 'Forms that work from day one.',
+      folder: 'controllers/web',
+      files: c => [`${c.cls}WebController.java`],
+      isLeftOut: !web,
+    },
+    {
+      kind: 'Pages',
+      purpose: 'List, view, add, edit: all there.',
+      folder: 'templates',
+      files: c =>
         ['list', 'view', 'add', 'edit'].map(page => `${c.item}/${page}.html`),
-    ],
-  ].filter(Boolean)
+      isPage: true,
+      isLeftOut: !web,
+    },
+  ]
   const generated = {
     ...example,
     domainClassDescriptions: example.domainClassDescriptions.map(one => ({
@@ -321,6 +381,7 @@ function Homepage() {
     language: 'java',
     meta: { artifact: 'demo' },
   }
+  const dependencies = useDb ? [db.key, 'data-jpa', cache].filter(Boolean) : []
 
   const unfoldSheet = () =>
     sheet.current.scrollIntoView({ behavior: isStill() ? 'auto' : 'smooth' })
@@ -329,11 +390,13 @@ function Homepage() {
   const start = () => {
     dispatchApp({ type: 'SET_TAB', payload: 'entities' })
     if (hasSavedWork()) return
-    dispatch({ type: 'UPDATE', payload: example })
+    dispatch({ type: 'UPDATE', payload: { ...example, ...choices } })
     if (lombok)
       dispatch({ type: 'TOGGLE_LOMBOK', payload: { useLombok: true } })
-    if (useDb)
+    if (useDb) {
       dispatch({ type: 'SELECT_DATABASE', payload: { database: db.key } })
+      dispatch({ type: 'SELECT_CACHE', payload: { cache } })
+    }
   }
 
   return (
@@ -355,9 +418,9 @@ function Homepage() {
           </h1>
           <div className='home-intro'>
             <p>
-              Bootcrane turns your class diagram into a Spring Boot project,
-              with the entities, services, controllers and pages already
-              written.
+              Bootcrane writes the whole Spring Boot app around your classes:
+              REST and GraphQL APIs, web pages, database, caching, even the
+              Terraform for AWS. You start at the part only you can write.
             </p>
             <div className='home-actions'>
               <Link className='home-cta' to='/app' onClick={start}>
@@ -376,9 +439,9 @@ function Homepage() {
 
         <section
           ref={sheet}
-          className={`home-sheet ${useDb ? 'has-flap' : ''} ${
-            landed ? '' : 'is-flat'
-          }`}
+          className={`home-sheet ${
+            useDb || (graphQl && isFull) ? 'has-flap' : ''
+          } ${landed ? '' : 'is-flat'}`}
           aria-label='Try it with an example'
           // The sheet is only drawn once the crane has unfolded into it.
           onFocus={() => landed || unfoldSheet()}
@@ -436,6 +499,15 @@ function Homepage() {
                 />
                 REST controller
               </label>
+              <label htmlFor='home-graphql'>
+                <input
+                  id='home-graphql'
+                  type='checkbox'
+                  checked={graphQl}
+                  onChange={e => setGraphQl(e.target.checked)}
+                />
+                GraphQL controller
+              </label>
               <label htmlFor='home-web'>
                 <input
                   id='home-web'
@@ -482,13 +554,15 @@ function Homepage() {
             </Panel>
             <Panel title='Tables' lean='up' open={useDb}>
               <MarkedCode>
-                {`-- made on the first start\n${toSql(drawn, db.key)}`}
+                {`-- created for you on the first start\n${toSql(
+                  drawn,
+                  db.key,
+                  hasVersion
+                )}`}
               </MarkedCode>
             </Panel>
             <Panel title='Connection' lean='down' open={useDb}>
-              <p>
-                Set these environment variables before you start the project:
-              </p>
+              <p>Environment variables, so passwords stay out of your code:</p>
               <MarkedCode>
                 {/* In short lines, so it does not break halfway a word. */}
                 {writeConnection(db, 'demo').replace(
@@ -496,20 +570,38 @@ function Homepage() {
                   '$&\n  '
                 )}
               </MarkedCode>
-              <p>Adds Spring Data JPA and the {db.text} driver:</p>
+              <p>Spring Data JPA and the {db.text} driver, included:</p>
               <MarkedCode>
                 {db.drivers.map(driver => `«${driver}»`).join('\n')}
               </MarkedCode>
             </Panel>
           </div>
           <Panel title='Entity' lean='up'>
-            <MarkedCode>{entityCode(cls, lombok, kinds[relation])}</MarkedCode>
+            <MarkedCode>
+              {entityCode(
+                cls,
+                lombok,
+                kinds[relation],
+                hasVersion,
+                useDb && cache
+              )}
+            </MarkedCode>
           </Panel>
           <Panel title='REST controller' lean='down' open={rest}>
-            <MarkedCode>{restCode(names)}</MarkedCode>
+            <MarkedCode>{restCode(names, hasServices)}</MarkedCode>
           </Panel>
           <Panel title='Web page' lean={rest ? 'up' : 'down'} open={web}>
             <MarkedCode>{viewCode(names)}</MarkedCode>
+          </Panel>
+          <Panel
+            title='GraphQL schema'
+            lean={rest || web ? 'up' : 'down'}
+            open={graphQl}
+            isBelow={isFull}
+          >
+            <MarkedCode>
+              {toGraphQl(names, relation, toNames('Book'), hasVersion)}
+            </MarkedCode>
           </Panel>
         </section>
 
@@ -524,18 +616,29 @@ function Homepage() {
 
         {/* With another example, the files are others too. */}
         <Files
-          key={JSON.stringify(generated)}
+          key={JSON.stringify([generated, useDb, db.key])}
           layers={layers}
           classes={classes}
-          values={generated}
+          values={{ ...generated, ...choices, dependencies }}
+          onChange={choose}
+        />
+
+        <Cache cls={cls} cache={cache} onCache={setCache} />
+
+        <Saves
+          entity={example.domainClassDescriptions[0]}
+          path={names.path}
+          locking={choices.locking}
+          onLocking={locking => choose({ locking })}
         />
 
         <section className='home-mcp'>
           <div>
-            <h2>Ask your project in plain words</h2>
+            <h2>Talk to your app from day one</h2>
             <p>
-              With an MCP server, assistants like Claude and Copilot can work
-              with the data in your project. Choose a tool to see how.
+              Bootcrane builds an MCP server right into your project, so Claude,
+              Copilot and others can work with your real data. You stay in
+              charge of every tool they get. Go on, try one.
             </p>
           </div>
           <McpStage key={cls} entity={example.domainClassDescriptions[0]} />
@@ -546,23 +649,35 @@ function Homepage() {
           <ol>
             <li>
               <CraneFigure open={1} />
-              <h3>Your domain in code</h3>
-              <p>Entities, repositories and services, written for you.</p>
+              <h3>Boilerplate: done</h3>
+              <p>
+                Entities, repositories, services and controllers, in the
+                structure your team likes.
+              </p>
             </li>
             <li>
               <CraneFigure open={0.55} />
-              <h3>Relationships mapped</h3>
-              <p>The same links in the diagram and in the code.</p>
+              <h3>One app, every client</h3>
+              <p>
+                REST, GraphQL, web pages and AI assistants, all from the same
+                classes.
+              </p>
             </li>
             <li>
               <CraneFigure open={0.4} />
-              <h3>Infrastructure in place</h3>
-              <p>Drivers and settings included. Tables create themselves.</p>
+              <h3>Ready for real users</h3>
+              <p>
+                Transactions, locking, and caching with Redis or Caffeine. Just
+                switch them on.
+              </p>
             </li>
             <li>
               <CraneFigure open={0} />
               <h3>App up and running</h3>
-              <p>A complete Spring Boot project that runs out of the box.</p>
+              <p>
+                It runs on your laptop today. The Terraform for AWS is already
+                written.
+              </p>
             </li>
           </ol>
           <Link className='home-cta' to='/app' onClick={start}>

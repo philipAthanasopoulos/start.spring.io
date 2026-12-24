@@ -5,7 +5,6 @@ export const controllers = [
   { key: 'generateGraphQlController', text: 'GraphQL' },
 ]
 
-// An entity with a controller of any kind also gets a service.
 export const hasController = entity =>
   controllers.some(({ key }) => entity[key])
 

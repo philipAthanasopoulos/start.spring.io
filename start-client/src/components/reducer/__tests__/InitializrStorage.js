@@ -28,13 +28,15 @@ const complete = () =>
   }).values
 
 describe('What is saved in the browser', () => {
-  it('should keep the MCP server, transactions, locking and cloud', () => {
+  it('should keep the MCP server and the choices without a dependency', () => {
     const id = 'spring-ai-mcp-server'
     const added = reducer(state, { type: 'ADD_DEPENDENCY', payload: { id } })
     const payload = {
       transactional: true,
       locking: 'OPTIMISTIC',
       cloud: 'AWS',
+      architecture: 'MVC',
+      packageStructure: 'BY_ENTITY',
     }
     reducer(added, { type: 'UPDATE', payload })
     expect(complete()).toMatchObject({ ...payload, dependencies: [id] })

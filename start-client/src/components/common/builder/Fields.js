@@ -22,6 +22,18 @@ const names = [
   { key: 'description', text: 'Description' },
 ]
 
+// What there is between a request and the database.
+const architectures = [
+  { key: 'MVC', text: 'Simple MVC (2 layers)' },
+  { key: 'LAYERED', text: 'With services (3 layers)' },
+]
+
+// How the classes of the entities are divided over folders.
+const structures = [
+  { key: 'BY_LAYER', text: 'By layer (controllers, repositories)' },
+  { key: 'BY_ENTITY', text: 'By entity (user, order)' },
+]
+
 function Fields({ refDependencies }) {
   useWindowsUtils()
   const { config, dispatch, dependencies } = useContext(AppContext)
@@ -104,6 +116,24 @@ function Fields({ refDependencies }) {
                 options={get(config, 'lists.meta.packaging')}
                 onChange={value => {
                   update({ meta: { packaging: value } })
+                }}
+              />
+              <FieldRadio
+                id='input-layers'
+                value={get(values, 'architecture', 'LAYERED')}
+                text='Layers'
+                options={architectures}
+                onChange={value => {
+                  update({ architecture: value })
+                }}
+              />
+              <FieldRadio
+                id='input-structure'
+                value={get(values, 'packageStructure', 'BY_LAYER')}
+                text='Code structure'
+                options={structures}
+                onChange={value => {
+                  update({ packageStructure: value })
                 }}
               />
             </div>

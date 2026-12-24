@@ -483,6 +483,12 @@ describe('getProject', () => {
     expect(getSent()).toMatchObject({ transactional: false, locking: 'NONE' })
   })
 
+  it('should send the layers and how the code is divided over folders', () => {
+    const chosen = { architecture: 'MVC', packageStructure: 'BY_ENTITY' }
+    getProject(chosen, [])
+    expect(getSent()).toMatchObject(chosen)
+  })
+
   it('should only send a cloud with a database that it can set up', () => {
     getProject({ dependencies: ['mysql'], cloud: 'AWS' }, [])
     expect(getSent().cloud).toBe('AWS')

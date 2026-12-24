@@ -2,8 +2,9 @@ import PropTypes from 'prop-types'
 import React from 'react'
 
 import MarkedCode from '../layout/MarkedCode'
-import { hasGraphQl } from './controllers'
+import { hasController, hasGraphQl } from './controllers'
 import { getCloud } from './databases'
+import { hasTools, mcpServer } from './mcpTools'
 import { getApplicationName, getPackageName } from '../../utils/ProjectNames'
 
 const escape = text =>
@@ -71,12 +72,40 @@ const buildFiles = {
 export const getBuildFile = project =>
   (buildFiles[project] || buildFiles['maven-project'])[0]
 
+// The folders with the classes of the entities, five lines at most.
+export const getFolders = ({
+  architecture,
+  dependencies = [],
+  domainClassDescriptions = [],
+  packageStructure,
+}) => {
+  const entities = domainClassDescriptions.filter(({ className }) => className)
+  if (packageStructure === 'BY_ENTITY') {
+    const names = entities.map(({ className }) => className.toLowerCase())
+    return names.length > 5
+      ? [...names.slice(0, 4), `... ${names.length - 4} more`]
+      : names
+  }
+  const hasControllers = entities.some(hasController)
+  return [
+    hasControllers && 'controllers',
+    entities.length > 0 && 'domain',
+    dependencies.includes(mcpServer) &&
+      entities.some(hasTools) &&
+      'mcpServices',
+    entities.length > 0 && 'repositories',
+    hasControllers && architecture !== 'MVC' && 'services',
+  ].filter(Boolean)
+}
+
 const writeFolders = (values, defaultPackage, buildFile) => {
   const { meta } = values
   const folder = getPackageName(meta.packageName, defaultPackage)
   return `src/main/java
   ${mark(folder.replace(/\./g, '/'))}
-    ${mark(getApplicationName(meta.name))}.java
+${getFolders(values)
+  .map(name => `    ${name.startsWith('...') ? name : mark(name)}\n`)
+  .join('')}    ${mark(getApplicationName(meta.name))}.java
 ${
   meta.packaging === 'war' ? `    ${mark('ServletInitializer')}.java\n` : ''
 }src/main/resources

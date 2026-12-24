@@ -4,7 +4,7 @@ import React from 'react'
 function Radio({ onChange, options, error, selected, disabled, labelledBy }) {
   return (
     <div className='group-radio' role='radiogroup' aria-labelledby={labelledBy}>
-      {options.map(({ key, text, disabled: isLater }) => {
+      {options.map(({ key, text, Icon, color, disabled: isLater }) => {
         // '4.2.2 (SNAPSHOT)' reads as '4.2.2 snapshot'.
         const [, name, note] = text.match(/^(.*?)(?: \((.+)\))?$/)
         const id = `${labelledBy}-${key}`
@@ -20,6 +20,7 @@ function Radio({ onChange, options, error, selected, disabled, labelledBy }) {
               onChange={() => onChange(key)}
             />
             <span className='radio-content'>
+              {Icon && <Icon size={18} color={color} />}
               {name}
               {note && <small>{note.toLowerCase()}</small>}
             </span>
@@ -51,6 +52,8 @@ Radio.propTypes = {
     PropTypes.shape({
       key: PropTypes.string.isRequired,
       text: PropTypes.string.isRequired,
+      Icon: PropTypes.elementType,
+      color: PropTypes.string,
       disabled: PropTypes.bool,
     })
   ),

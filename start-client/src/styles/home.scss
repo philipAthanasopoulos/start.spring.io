@@ -10,7 +10,9 @@ $gutter: clamp(20px, 4vw, 56px);
 $fold: 0.6s cubic-bezier(0.6, 0, 0.2, 1);
 $lean: 3.5deg;
 $panel: calc((min(100vw, 1400px) - 2 * #{$gutter}) / 4);
-$flap: 380px;
+$flap: 412px;
+$folder: #17443b;
+$cached: #2a6153;
 
 .home {
   min-height: 100vh;
@@ -362,6 +364,31 @@ button.home-link {
     margin-bottom: $flap;
   }
 
+  // The fourth panel of the second row. It hangs from the one above it.
+  .home-sheet > .is-below {
+    position: absolute;
+    top: calc(100% - 33px);
+    left: calc(#{$gutter} + 3 * var(--panel));
+    width: var(--panel);
+
+    .fold-face {
+      height: $flap;
+      min-height: 0;
+      padding-block: 24px;
+      background: $paper-deep;
+      transform-origin: top;
+    }
+
+    h2 {
+      margin-bottom: 14px;
+    }
+  }
+
+  .is-below.is-folded .fold-face,
+  .is-flat > .is-below .fold-face {
+    transform: scaleY(0);
+  }
+
   .home-flap {
     position: absolute;
     // Overlaps the first row slightly, so no gap shows at the crease.
@@ -648,6 +675,7 @@ button.home-link {
   width: 170px;
   border: 2px solid $table;
   font-size: 16px;
+  overflow-wrap: anywhere;
 
   strong {
     display: block;
@@ -657,7 +685,6 @@ button.home-link {
     font-weight: 600;
     line-height: 26px;
     text-align: center;
-    overflow-wrap: anywhere;
   }
 
   ul {
@@ -726,6 +753,169 @@ button.home-link {
   }
 }
 
+// How many reads get to the database
+
+.home-cache {
+  padding-top: 0;
+  padding-bottom: clamp(80px, 9vw, 136px);
+
+  // The builder's icons, bright enough for the table.
+  .radio svg {
+    filter: brightness(1.35);
+  }
+}
+
+.home-cache-show {
+  display: grid;
+  gap: 32px;
+}
+
+// Each read is a sheet of paper.
+.home-reads {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  margin-bottom: 18px;
+
+  span {
+    height: 28px;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    background: $cached;
+    transition: background-color 0.3s calc(var(--i) * 6ms);
+  }
+
+  .is-query {
+    background: $paper;
+  }
+}
+
+.home-reads-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  font-size: 15px;
+
+  span::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 10px;
+    background: $cached;
+    vertical-align: -2px;
+  }
+
+  .is-query::before {
+    background: $paper;
+  }
+}
+
+.home-cache-code {
+  padding: 28px 24px;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+  background: linear-gradient(
+      45deg,
+      $paper-deep 50%,
+      transparent calc(50% + 0.5px)
+    )
+    top right / 28px 28px no-repeat $paper;
+  color: $table;
+
+  h3 {
+    margin: 0 0 18px;
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 1201px) {
+  // The code is on the last panel.
+  .home-cache-show {
+    grid-template-columns: calc(2 * var(--panel) - 32px) 1fr;
+  }
+}
+
+// Two people who save one record at once
+
+.home-saves {
+  padding-top: 0;
+  padding-bottom: clamp(80px, 9vw, 136px);
+
+  .fold-face h3 {
+    margin: 0 24px 24px;
+    font-size: 18px;
+  }
+
+  .uml-row > pre {
+    flex: none;
+    // The first line of the request is where the line begins.
+    margin-top: 46px;
+    padding: 0 10px 0 0;
+    white-space: pre;
+  }
+
+  .uml-line + pre {
+    padding: 0 0 0 10px;
+  }
+
+  .uml-class {
+    width: 190px;
+    font-size: 15px;
+  }
+
+  del {
+    display: block;
+    color: #8c1d1d;
+  }
+
+  .uml-code {
+    font-size: 15px;
+
+    strong {
+      font-size: 18px;
+      font-weight: 600;
+    }
+  }
+
+  // Ben is second.
+  .home-uml-sheet .is-second {
+    animation: uml-draw 0.45s 0.6s ease-out backwards;
+  }
+
+  // Stops at a cross, before the record
+  .is-refused {
+    margin-left: 16px;
+  }
+
+  .is-refused::after {
+    content: '';
+    position: absolute;
+    top: -7px;
+    left: -8px;
+    width: 16px;
+    height: 16px;
+    background: linear-gradient(currentColor, currentColor) center / 100% 2px
+        no-repeat,
+      linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+    transform: rotate(45deg);
+  }
+}
+
+@media (min-width: 1201px) {
+  .home-saves {
+    // The other way round from the diagram, on the same creases
+    grid-template-columns: 1fr var(--panel);
+
+    .home-uml-text {
+      grid-area: 1 / 2;
+      padding: 0 0 0 32px;
+    }
+
+    .home-uml-sheet {
+      grid-area: 1 / 1;
+    }
+  }
+}
+
 .home-mcp {
   display: grid;
   // As the diagram above: the text on one panel, the rest on the others.
@@ -766,30 +956,34 @@ button.home-link {
 
   > ul > li {
     display: grid;
-    grid-template: auto 1fr / repeat(4, var(--panel));
-    padding-bottom: 8px;
+    // A kind that is left out folds away.
+    interpolate-size: allow-keywords;
+    transition: height $fold, margin $fold, visibility 0s;
+
+    &.is-left-out {
+      height: 0;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      visibility: hidden;
+      transition: height $fold, margin $fold, visibility 0s 0.6s;
+    }
   }
 
-  h3 {
-    grid-area: 1 / 1;
-    padding-top: 6px;
+  li > h3 {
     font-size: 18px;
     font-weight: 600;
     line-height: 1.4;
   }
 
   li > p {
-    grid-area: 2 / 1;
-    padding-right: 24px;
     color: $moss;
     font-size: 15px;
   }
 
   li ul {
     display: grid;
-    grid-row: 1 / 3;
     gap: 8px;
-    padding-right: 8px;
 
     // The pages of a class, two by two.
     &:has(> :nth-child(2)) {
@@ -847,18 +1041,146 @@ button.home-link {
   }
 }
 
-.home-files-intro {
-  max-width: 52ch;
-  margin-bottom: clamp(28px, 3vw, 44px) !important;
-  text-wrap: balance;
+.home-files-head {
+  // The colours of the builder's controls, on the table.
+  --ink: #{$paper};
+  --edge: #6f9384;
+  --tint: #{$folder};
+  --focus: #{$crane};
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 40px;
+  margin-bottom: clamp(28px, 3vw, 44px);
+
+  p {
+    max-width: 52ch;
+    text-wrap: pretty;
+  }
+
+  h3 {
+    margin-bottom: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+}
+
+.home-folder {
+  color: $moss;
+  font: 12px/26px ui-monospace, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono',
+    monospace;
+}
+
+.home-files-columns {
+  display: none;
+}
+
+// The files of a class are in one folder now, also those of other kinds.
+.is-by-entity li:not(.is-page) > .home-folder {
+  display: none;
+}
+
+// The same sheets in folders that go across, by layer, or down, by entity.
+@media (min-width: 1201px) {
+  .home-files-head {
+    display: grid;
+    grid-template-columns: repeat(4, var(--panel));
+    gap: 0;
+
+    p {
+      padding-right: 32px;
+    }
+  }
+
+  .home-files > ul > li {
+    grid-template: auto auto 1fr / repeat(4, var(--panel));
+    margin-bottom: 8px;
+
+    > h3 {
+      grid-area: 2 / 1;
+      padding-top: 11px;
+    }
+
+    > p {
+      grid-area: 3 / 1;
+      padding-right: 24px;
+    }
+
+    > ul {
+      grid-row: 2 / 4;
+      gap: 10px;
+      padding: 5px;
+      background: $folder;
+      transition: margin $fold;
+    }
+  }
+
+  .home-folder {
+    overflow: hidden;
+    justify-self: start;
+    height: 26px;
+    padding: 0 26px 0 14px;
+    // The tab of the folder
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
+    background: $folder;
+    color: $paper;
+    transition: height $fold;
+  }
+
+  .home-files li > .home-folder {
+    grid-area: 1 / 2 / auto / -1;
+  }
+
+  .home-files-columns {
+    display: grid;
+    grid-template-columns: repeat(4, var(--panel));
+
+    .home-folder {
+      height: 0;
+      margin-left: 4px;
+
+      &:first-child {
+        grid-column: 2;
+      }
+    }
+  }
+
+  .is-by-entity {
+    .home-files-columns .home-folder {
+      height: 26px;
+    }
+
+    li:not(.is-page) > .home-folder {
+      display: block;
+      height: 0;
+    }
+
+    &.home-files > ul > li:not(.is-page) {
+      margin-bottom: 0;
+
+      > ul {
+        margin-inline: 4px;
+      }
+    }
+
+    &.home-files > ul > .is-page {
+      margin-top: 8px;
+    }
+  }
+
+  .home-file-folder {
+    display: none !important;
+  }
 }
 
 // An open file unfolds below its row.
 .home-file {
   display: grid;
-  grid-row: 3;
+  grid-row: 4;
   grid-column: 2 / -1;
-  padding: 8px 8px 0 0;
+  padding: 0 5px 5px;
+  background: $folder;
   animation: home-file $fold;
 
   > div {
@@ -1027,6 +1349,10 @@ button.home-link {
     opacity: 0;
   }
 
+  .home-sheet > .is-below .fold-face {
+    background: $paper;
+  }
+
   // The entity comes next here, and has the shade of this one.
   .home-flap .fold:last-child .fold-face {
     background: $paper;
@@ -1035,13 +1361,20 @@ button.home-link {
   .home-files {
     > ul > li {
       grid-template: auto auto auto / repeat(3, 1fr);
-      padding-bottom: 28px;
+      margin-bottom: 28px;
     }
 
-    h3,
+    li > h3 {
+      grid-area: 1 / 1 / auto / 3;
+    }
+
+    li > .home-folder {
+      grid-area: 1 / 3;
+      justify-self: end;
+    }
+
     li > p {
-      grid-area: auto / 1 / auto / -1;
-      padding: 0;
+      grid-area: 2 / 1 / auto / -1;
     }
 
     li ul {
@@ -1057,8 +1390,9 @@ button.home-link {
     }
 
     .home-file {
-      grid-row: 4;
       grid-column: 1 / -1;
+      padding: 8px 8px 0 0;
+      background: none;
     }
   }
 
@@ -1161,6 +1495,45 @@ button.home-link {
   .uml-class {
     width: min(100%, 240px);
   }
+
+  .home-saves {
+    .fold-face h3 {
+      margin: 0 0 14px;
+    }
+
+    // The line to the record goes on past the name of the next panel.
+    .fold:not(:first-child) h3 {
+      margin: 0 0 0 48px;
+      padding: 14px 0 0 14px;
+      border-left: 2px solid;
+    }
+
+    .uml-row > pre {
+      margin: 0;
+      padding: 0;
+    }
+
+    .uml-line {
+      height: 24px;
+    }
+
+    .uml-before {
+      height: 36px;
+    }
+
+    .is-refused {
+      margin: 16px 0 0 48px;
+    }
+
+    .uml-code.has-line {
+      padding-bottom: 14px;
+    }
+
+    .is-refused::after {
+      top: -8px;
+      left: -7px;
+    }
+  }
 }
 
 @media (max-width: 1024px) {
@@ -1211,7 +1584,10 @@ button.home-link {
       gap: 6px;
     }
 
-    h3,
+    li > h3 {
+      flex: 1;
+    }
+
     li > p,
     .home-file {
       width: 100%;
@@ -1237,18 +1613,10 @@ button.home-link {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fold,
-  .fold-face,
-  .fold-face > *,
-  .home-sheet,
-  .uml-line {
+  .home *,
+  .home *::before,
+  .home *::after {
     transition: none !important;
-  }
-
-  .home-hint,
-  .home-file,
-  .home-uml-sheet .uml-line,
-  .home-uml-sheet .home-sheet-code {
-    animation: none;
+    animation: none !important;
   }
 }

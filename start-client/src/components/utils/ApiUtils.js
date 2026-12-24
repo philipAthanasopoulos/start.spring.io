@@ -305,6 +305,8 @@ export const getProject = function getProject(values, config) {
         !!get(values, 'transactional'),
       locking: getLocking(values),
       cloud: getCloud(values),
+      architecture: get(values, 'architecture'),
+      packageStructure: get(values, 'packageStructure'),
       // The API refuses blank rows.
       domainClassDescriptions: entities
         .filter(

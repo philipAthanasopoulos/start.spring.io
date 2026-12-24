@@ -1,6 +1,12 @@
-import { toEntities, toLinkCode, toNames, toSql } from '../example'
+import { toEntities, toGraphQl, toLinkCode, toNames, toSql } from '../example'
 
-const options = { relation: 'ONE_TO_MANY', third: true, rest: true, web: false }
+const options = {
+  relation: 'ONE_TO_MANY',
+  third: true,
+  rest: true,
+  web: false,
+  graphQl: true,
+}
 const read = cls => {
   const result = toEntities({ ...options, cls })
   return [
@@ -50,6 +56,7 @@ describe('toEntities', () => {
       ],
       generateRestController: true,
       generateFrontendController: false,
+      generateGraphQlController: true,
     })
   })
 
@@ -67,10 +74,11 @@ describe('toEntities', () => {
 
 // Checked against the tables that generated projects make.
 describe('toSql', () => {
-  const write = (relation, database) =>
+  const write = (relation, database, hasVersion) =>
     toSql(
       toEntities({ ...options, relation, cls: 'Author', third: false }),
-      database
+      database,
+      hasVersion
     ).replace(/[«»]/g, '')
 
   it('should write the tables of the generated project', () => {
@@ -91,6 +99,16 @@ create table books (
 );`)
   })
 
+  it('should have a column for the version', () => {
+    expect(write('ONE_TO_MANY', 'postgresql', true))
+      .toContain(`create table books (
+  id bigint primary key,
+  title varchar(255),
+  version bigint,
+  author_id bigint
+);`)
+  })
+
   it('should use the types of the database', () => {
     expect(write('MANY_TO_ONE', 'oracle')).toContain(`create table authors (
   id number(19,0) primary key,
@@ -98,6 +116,39 @@ create table books (
   email varchar2(255 char),
   book_id number(19,0)
 );`)
+  })
+})
+
+// Copied from generated projects.
+describe('toGraphQl', () => {
+  const write = (typed, relation, hasVersion) =>
+    toGraphQl(toNames(typed), relation, toNames('Book'), hasVersion).replace(
+      /[«»]/g,
+      ''
+    )
+
+  it('should write the schema of the generated project', () => {
+    expect(write('Author', 'ONE_TO_MANY')).toBe(`type Query {
+  authors: [Author!]!
+  author(id: ID!): Author
+}
+
+type Author {
+  id: ID!
+  name: String
+  email: String
+  books: [Book!]
+}
+# create, update, delete`)
+    expect(write('Author', 'MANY_TO_ONE', true)).toContain(
+      '  email: String\n  version: Long\n  book: Book\n'
+    )
+  })
+
+  it('should keep one record apart from all of them', () => {
+    expect(write('Sheep', 'ONE_TO_MANY')).toContain(
+      '  allSheep: [Sheep!]!\n  sheep(id: ID!): Sheep\n'
+    )
   })
 })
 
