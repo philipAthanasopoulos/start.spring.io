@@ -1,5 +1,7 @@
 import dagre from '@dagrejs/dagre'
 
+import { signLength } from './signs'
+
 const gap = 56
 const loop = 34
 const nested = 10
@@ -53,12 +55,12 @@ const spreadPorts = (ends, boxes, vertical) => {
   return points
 }
 
-const placeIsland = (nodes, links, sizes, vertical, stub) => {
+const placeIsland = (nodes, links, sizes, vertical) => {
   const graph = new dagre.graphlib.Graph({ multigraph: true })
   graph.setGraph({
     rankdir: vertical ? 'TB' : 'LR',
     nodesep: 44,
-    ranksep: (vertical ? 76 : 116) + stub,
+    ranksep: (vertical ? 76 : 116) + signLength,
   })
   nodes.forEach(i => {
     // Room for the loops of a box that is linked to itself.
@@ -122,14 +124,12 @@ const placeIsland = (nodes, links, sizes, vertical, stub) => {
           vertical ? [0, direction] : [direction, 0]
         )
         const stubs = [first, last].map(({ x, y }, i) => ({
-          x: x + out[i][0] * stub,
-          y: y + out[i][1] * stub,
+          x: x + out[i][0] * signLength,
+          y: y + out[i][1] * signLength,
         }))
         return {
           index: link.index,
-          points: stub
-            ? [first, stubs[0], ...between, stubs[1], last]
-            : [first, ...between, last],
+          points: [first, stubs[0], ...between, stubs[1], last],
           out,
         }
       }),
@@ -163,9 +163,9 @@ const placeIsland = (nodes, links, sizes, vertical, stub) => {
   }
 }
 
-const draw = ({ points, isLoop }, vertical, stub) =>
+const draw = ({ points, isLoop }, vertical) =>
   points.slice(1).reduce((path, { x, y }, i) => {
-    const isStub = stub > 0 && (i === 0 || i === points.length - 2)
+    const isStub = i === 0 || i === points.length - 2
     if (isLoop || isStub) return `${path} L ${x} ${y}`
     const from = points[i]
     const half = vertical ? (from.y + y) / 2 : (from.x + x) / 2
@@ -174,24 +174,20 @@ const draw = ({ points, isLoop }, vertical, stub) =>
       : `${path} C ${half} ${from.y} ${half} ${y} ${x} ${y}`
   }, `M ${points[0].x} ${points[0].y}`)
 
-// Where the count goes: beside the line, on the side it bends away from. The
-// line leaves its box sideways, or up or down.
-const placeCount = ({ x, y }, [outX, outY], next, isLoop) => {
-  if (outX) {
-    const isAbove = !isLoop && next.y >= y
-    return {
-      x: x + outX * 14,
-      y: isAbove ? y - 7 : y + 19,
-      textAnchor: outX > 0 ? 'start' : 'end',
-    }
-  }
-  const isLeft = isLoop || next.x > x
-  return {
-    x: isLeft ? x - 9 : x + 9,
-    y: outY > 0 ? y + 24 : y - 12,
-    textAnchor: isLeft ? 'end' : 'start',
-  }
-}
+// Where the count goes: beside the line, and outside of a loop. The line leaves
+// its box sideways, or up or down.
+const placeCount = ({ x, y }, [outX, outY], isLoop) =>
+  outX
+    ? {
+        x: x + outX * 14,
+        y: isLoop ? y + 19 : y - 7,
+        textAnchor: outX > 0 ? 'start' : 'end',
+      }
+    : {
+        x: isLoop ? x - 9 : x + 9,
+        y: outY > 0 ? y + 24 : y - 12,
+        textAnchor: isLoop ? 'end' : 'start',
+      }
 
 const drawArrow = ({ x, y }, [outX, outY]) =>
   outX
@@ -199,14 +195,14 @@ const drawArrow = ({ x, y }, [outX, outY]) =>
     : `${x},${y} ${x - 6},${y + outY * 12} ${x + 6},${y + outY * 12}`
 
 const describeEnds = ({ points, out, isLoop }) =>
-  [points, [...points].reverse()].map(([point, next], end) => ({
+  [points[0], points[points.length - 1]].map((point, end) => ({
     point,
     out: out[end],
-    count: placeCount(point, out[end], next, isLoop),
+    count: placeCount(point, out[end], isLoop),
     arrow: drawArrow(point, out[end]),
   }))
 
-const arrange = (sizes, links, room, vertical, stub) => {
+const arrange = (sizes, links, room, vertical) => {
   const numbered = links.map((link, index) => ({ ...link, index }))
 
   const boxes = []
@@ -221,8 +217,7 @@ const arrange = (sizes, links, room, vertical, stub) => {
       nodes,
       numbered.filter(link => nodes.includes(link.from)),
       sizes,
-      vertical,
-      stub
+      vertical
     )
     if (x > 0 && x + island.width > room) {
       x = 0
@@ -238,7 +233,7 @@ const arrange = (sizes, links, room, vertical, stub) => {
       lines[line.index] = {
         points,
         ends: describeEnds({ ...line, points }),
-        path: draw({ ...line, points }, vertical, stub),
+        path: draw({ ...line, points }, vertical),
       }
     })
     x += island.width + gap
@@ -252,10 +247,29 @@ const arrange = (sizes, links, room, vertical, stub) => {
 // Returns where every box and link goes. `sizes` are { width, height }, and
 // `links` are { from, to } with the positions of the boxes. The diagram reads
 // from left to right, or from top to bottom if that is too wide for the room.
-// A `stub` is how far the links stay straight at both ends.
-export default function layout(sizes, links, room, stub = 0) {
-  const wide = arrange(sizes, links, room, false, stub)
+export default function layout(sizes, links, room) {
+  const wide = arrange(sizes, links, room, false)
   if (room / wide.width >= 0.8) return wide
-  const tall = arrange(sizes, links, room, true, stub)
+  const tall = arrange(sizes, links, room, true)
   return tall.width < wide.width ? tall : wide
 }
+
+// Leaves out the boxes from `count` on, which are the tables between two others.
+// Everything else stays in place, and the two lines of such a table become one
+// that goes on where the table would be.
+export const withoutBetween = (plan, links, count) => ({
+  ...plan,
+  boxes: plan.boxes.slice(0, count),
+  lines: plan.lines.flatMap((line, i) => {
+    if (links[i].from >= count) return []
+    if (links[i].to < count) return [line]
+    const rest = plan.lines[i + 1]
+    return [
+      {
+        points: [...line.points, ...rest.points],
+        ends: [line.ends[0], rest.ends[1]],
+        path: `${line.path} L${rest.path.slice(1)}`,
+      },
+    ]
+  }),
+})

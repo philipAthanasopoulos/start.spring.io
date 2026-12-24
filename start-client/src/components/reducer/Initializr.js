@@ -54,16 +54,25 @@ const localStorage =
         setItem: () => {},
       }
 
-const getPersistedOrDefault = json => {
-  const getJsonItem = key => {
-    try {
-      const item = localStorage.getItem(key)
-      return item ? JSON.parse(item) : null
-    } catch (e) {
-      return null
-    }
+const getJsonItem = key => {
+  try {
+    const item = localStorage.getItem(key)
+    return item ? JSON.parse(item) : null
+  } catch (e) {
+    return null
   }
+}
 
+// Whether there is work in this browser that an example would replace.
+export const hasSavedWork = () =>
+  !!localStorage.getItem('database') ||
+  (getJsonItem('domainClassDescriptions') || []).some(
+    ({ className, fields }) =>
+      className ||
+      (fields || []).some(({ fieldName }) => fieldName && fieldName !== 'id')
+  )
+
+const getPersistedOrDefault = json => {
   const values = {
     project:
       localStorage.getItem('project') || get(json, 'defaultValues').project,
@@ -520,17 +529,13 @@ export const InitializrContext = React.createContext({
   ...defaultInitializrContext,
 })
 
-export function InitializrProvider({ children }) {
+export function InitializrProvider({ children = null }) {
   const [state, dispatch] = useReducer(reducer, { ...defaultInitializrContext })
   return (
     <InitializrContext.Provider value={{ ...state, dispatch }}>
       {children}
     </InitializrContext.Provider>
   )
-}
-
-InitializrProvider.defaultProps = {
-  children: null,
 }
 
 InitializrProvider.propTypes = {

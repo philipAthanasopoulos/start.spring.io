@@ -1,0 +1,130 @@
+import { toEntities, toLinkCode, toNames, toSql } from '../example'
+
+const options = { relation: 'ONE_TO_MANY', third: true, rest: true, web: false }
+const read = cls => {
+  const result = toEntities({ ...options, cls })
+  return [
+    result.domainClassDescriptions.map(({ className }) => className),
+    result.associationDescriptions.map(link => Object.values(link).join(' ')),
+  ]
+}
+
+describe('toNames', () => {
+  it('should name things like the generated project', () => {
+    expect(toNames('category')).toEqual({
+      cls: 'Category',
+      item: 'category',
+      path: 'categories',
+      all: 'Categories',
+    })
+    expect(toNames('OrderItem')).toEqual({
+      cls: 'OrderItem',
+      item: 'orderitem',
+      path: 'orderitems',
+      all: 'OrderItems',
+    })
+    expect(toNames('Child').all).toBe('Children')
+  })
+})
+
+describe('toEntities', () => {
+  it('should hand the classes and links to the builder', () => {
+    expect(read('Author')).toEqual([
+      ['Author', 'Book', 'Publisher'],
+      ['Author ONE_TO_MANY Book', 'Book MANY_TO_ONE Publisher'],
+    ])
+    const [author] = toEntities({
+      ...options,
+      cls: 'Author',
+    }).domainClassDescriptions
+    expect(author).toEqual({
+      className: 'Author',
+      fields: [
+        { fieldName: 'id', classType: 'java.lang.Long' },
+        { fieldName: 'name', classType: 'java.lang.String' },
+        { fieldName: 'email', classType: 'java.lang.String' },
+      ],
+      generateRestController: true,
+      generateFrontendController: false,
+    })
+  })
+
+  it('should not make the same class twice', () => {
+    expect(read('Book')).toEqual([
+      ['Book', 'Publisher'],
+      ['Book MANY_TO_ONE Publisher'],
+    ])
+    expect(read('Publisher')).toEqual([
+      ['Publisher', 'Book'],
+      ['Publisher ONE_TO_MANY Book'],
+    ])
+  })
+})
+
+// Checked against the tables that generated projects make.
+describe('toSql', () => {
+  const write = (relation, database) =>
+    toSql(
+      toEntities({ ...options, relation, cls: 'Author', third: false }),
+      database
+    ).replace(/[«»]/g, '')
+
+  it('should write the tables of the generated project', () => {
+    expect(write('ONE_TO_MANY', 'postgresql')).toBe(`create table authors (
+  id bigint primary key,
+  name varchar(255),
+  email varchar(255)
+);
+create table books (
+  id bigint primary key,
+  title varchar(255),
+  author_id bigint
+);`)
+    expect(write('MANY_TO_MANY', 'mysql'))
+      .toContain(`create table authors_books (
+  authors_id bigint,
+  books_id bigint
+);`)
+  })
+
+  it('should use the types of the database', () => {
+    expect(write('MANY_TO_ONE', 'oracle')).toContain(`create table authors (
+  id number(19,0) primary key,
+  name varchar2(255 char),
+  email varchar2(255 char),
+  book_id number(19,0)
+);`)
+  })
+})
+
+// Copied from generated projects.
+describe('toLinkCode', () => {
+  it.each([
+    [
+      'ONE_TO_ONE',
+      '@OneToOne\n@JoinColumn(name = "book_id")\nprivate Book book;',
+      '@OneToOne(mappedBy = "book")\nprivate Author author;',
+    ],
+    [
+      'ONE_TO_MANY',
+      '@OneToMany(mappedBy = "author")\nprivate List<Book> books;',
+      '@ManyToOne\n@JoinColumn(name = "author_id")\nprivate Author author;',
+    ],
+    [
+      'MANY_TO_ONE',
+      '@ManyToOne\n@JoinColumn(name = "book_id")\nprivate Book book;',
+      '@OneToMany(mappedBy = "book")\nprivate List<Author> authors;',
+    ],
+    [
+      'MANY_TO_MANY',
+      '@ManyToMany\nprivate List<Book> books;',
+      '@ManyToMany(mappedBy = "books")\nprivate List<Author> authors;',
+    ],
+  ])('should write %s like the generated project', (relation, ...code) => {
+    expect(
+      toLinkCode(toNames('Author'), relation, toNames('Book')).map(end =>
+        end.replace(/[«»]/g, '')
+      )
+    ).toEqual(code)
+  })
+})

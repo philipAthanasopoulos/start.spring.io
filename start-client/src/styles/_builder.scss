@@ -6,6 +6,7 @@ $top: 81px; // logo row; the first row of every tab starts level with the menu
 $foot: 73px; // social links and action bar share one line
 $radius: 4px;
 $narrow: 1000px;
+$wide: 1090px; // room for two columns beside the menu
 $phone: 640px;
 
 body {
@@ -306,6 +307,20 @@ body.dark .input-checkbox {
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
+
+  &.is-problem {
+    background: #ff8a80;
+    color: #0d2f2b;
+  }
+}
+
+// What is wrong with a name, right below it.
+.problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 // A question before something is removed
@@ -365,7 +380,7 @@ button.button.danger {
   flex-direction: column;
   flex-shrink: 0;
   box-sizing: border-box;
-  width: 260px;
+  width: 69px;
   height: 100vh;
   border-right: 1px solid #2f5a50;
   background: $dark-background;
@@ -453,6 +468,11 @@ button.button.danger {
     background: #17443b;
     box-shadow: inset -3px 0 $dark-primary;
   }
+
+  .navbar-text {
+    overflow: hidden;
+    white-space: nowrap;
+  }
 }
 
 .media-container {
@@ -461,7 +481,7 @@ button.button.danger {
   gap: 8px;
   box-sizing: border-box;
   height: $foot;
-  padding: 0 14px;
+  padding: 0 12px;
   border-top: 1px solid #2f5a50;
 
   a,
@@ -485,6 +505,91 @@ button.button.danger {
 
 .theme-button {
   margin-left: auto;
+}
+
+// A strip of icons. On small screens it is a bar on top, see below.
+@media (min-width: $narrow + 1px) {
+  .navbar {
+    .logo {
+      padding: 0 14px;
+      overflow: hidden;
+    }
+
+    // Only for screen readers: there is no room beside the crane.
+    h1 {
+      opacity: 0;
+    }
+
+    li button {
+      grid-template-columns: 1fr;
+      gap: 5px;
+      justify-items: center;
+      padding: 0;
+
+      // The badge goes below the icon.
+      &:has(.badge:not(.is-problem)) {
+        height: 60px;
+        align-content: center;
+      }
+    }
+
+    .badge {
+      padding: 0 7px;
+      font-size: 11px;
+      line-height: 16px;
+    }
+
+    // Something to fix comes and goes, so it is a dot that moves nothing.
+    .badge.is-problem {
+      position: absolute;
+      top: 8px;
+      left: 40px;
+      width: 10px;
+      height: 10px;
+      padding: 0;
+      border: 2px solid $dark-background;
+      font-size: 0;
+    }
+
+    // The name appears beside the icon you are on.
+    .navbar-text {
+      position: absolute;
+      top: calc(50% - 16px);
+      left: calc(100% + 8px);
+      padding: 0 12px;
+      border-radius: $radius;
+      background: #17443b;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      color: #e9f5ea;
+      font-size: 15px;
+      line-height: 32px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    li button:hover .navbar-text,
+    li button:focus-visible .navbar-text {
+      opacity: 1;
+    }
+  }
+
+  .media-container {
+    flex-direction: column;
+    gap: 0;
+    height: auto;
+    padding: 14px 12px;
+  }
+
+  .theme-button {
+    margin: 0;
+  }
+
+  // A scrollbar would cut off the names, and here everything fits without.
+  @media (min-height: 570px) {
+    .navbar ul {
+      overflow: visible;
+    }
+  }
 }
 
 // Page
@@ -615,7 +720,7 @@ button.button.danger {
   }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: $wide) {
   .form:has(.project-preview),
   .form:has(.mcp-stage) {
     max-width: calc(1240px + 2 * var(--gutter)) !important;
@@ -627,7 +732,7 @@ button.button.danger {
     gap: 48px;
     align-items: start;
 
-    @media (max-width: 1400px) {
+    @media (max-width: 1210px) {
       --label: 120px;
 
       gap: 32px;
@@ -701,7 +806,7 @@ body.dark .box-option svg {
     margin-top: 16px;
   }
 
-  @media (min-width: 1280px) {
+  @media (min-width: $wide) {
     margin-top: 0;
   }
 }
@@ -710,16 +815,17 @@ body.dark .box-option svg {
 
 .halves {
   display: grid;
-  gap: 48px;
+  gap: 48px 40px;
 }
 
-@media (min-width: 1280px) {
+@media (min-width: $wide) {
   .form:has(.halves) {
     max-width: calc(1240px + 2 * var(--gutter)) !important;
   }
 
   .halves {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    // The relationships need room for two names and the line between them.
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
     align-items: start;
 
     // Stays in view next to a long list of entities.
@@ -731,13 +837,66 @@ body.dark .box-option svg {
       margin: 0 -6px;
       padding: 0 6px 18px;
       overflow-y: auto;
+
+      > .page-title {
+        z-index: 4;
+        position: sticky;
+        top: 0;
+        background: var(--surface);
+      }
     }
   }
 }
 
+// Searching and adding stay within reach along a long list.
+.page:has(> .domain-tools) {
+  > .page-title {
+    z-index: 4;
+    position: sticky;
+    top: 0;
+    margin: -18px 0 0;
+    padding: 18px 0 8px;
+    background: var(--surface);
+  }
+}
+
+.domain-actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+// Fills the space that other tabs leave under the title.
+.domain-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 31px;
+
+  .checkbox-label {
+    min-height: 31px;
+  }
+}
+
+.problem-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: 600 15px/1.4 $spring-font-family;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  @include focus-ring;
+}
+
 .search {
   position: relative;
-  width: min(240px, 100%);
+  flex: 0 1 200px;
+  min-width: 0;
 
   svg {
     position: absolute;
@@ -773,66 +932,129 @@ body.dark .box-option svg {
   display: none;
 }
 
+// Drawn like its class box in the diagram: the name on top, a line per field.
 .domain-description {
-  margin-bottom: 20px;
-  padding: 16px 16px 12px 24px;
-  border: 1px solid var(--line);
+  $row: 40px;
+
+  margin-bottom: 16px;
+  scroll-margin: 80px;
+  border: 1px solid var(--edge);
   border-radius: $radius;
 
   .domain-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 156px $control;
+    // Wide enough for ZonedDateTime.
+    grid-template-columns: minmax(0, 1fr) 184px $row;
     align-items: center;
-    gap: 0 8px;
-    margin-bottom: 12px;
+    // Clear of the title, and of the bar with the rest of the box above it.
+    scroll-margin: 90px 0 130px;
   }
 
-  .control-inline {
-    display: contents;
+  // The boxes around the names only show up when they are needed.
+  .input,
+  .type-button {
+    height: $row;
+    border-color: transparent;
+    background-color: transparent;
 
-    label {
-      grid-column: 1 / -1;
-      min-height: 32px;
+    &:hover,
+    &[aria-expanded='true'] {
+      border-color: var(--edge);
     }
 
-    .input {
-      max-width: none;
+    &[aria-invalid='true'] {
+      border-color: var(--danger);
     }
+  }
+
+  .icon-button {
+    width: $row;
+    height: $row;
+  }
+
+  .problem {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding: 6px 13px 10px;
   }
 
   .domain-name {
+    border-radius: $radius $radius 0 0;
+    background: var(--tint);
+
     .input {
       grid-column: 1 / 3;
+      height: 46px;
+      font-size: 17px;
       font-weight: 600;
     }
 
     .icon-button {
-      font-size: 28px;
+      font-size: 26px;
     }
   }
 
   // The type panel is placed by the row, so it always fits the card.
   .domain-field {
     position: relative;
+    border-top: 1px solid var(--line);
   }
 
   .type-panel {
-    right: 52px;
-    width: min(500px, 100% - 52px);
+    right: 8px;
+    width: min(500px, 100% - 16px);
   }
 
-  // "Field name" heads the column once; screen readers still get every label.
-  .domain-field + .domain-field label {
-    position: absolute;
-    opacity: 0;
-  }
-
-  .domain-more,
-  .domain-options {
+  .domain-more {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 24px;
+    justify-content: space-between;
+    gap: 0 20px;
+    padding-right: 13px;
+    border-top: 1px solid var(--line);
+
+    .button {
+      height: $row;
+      padding: 0 12px;
+      border-color: transparent;
+      background: none;
+
+      &:hover {
+        background: var(--tint);
+      }
+
+      span span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+    }
+  }
+
+  .domain-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    padding-left: 13px;
+
+    .checkbox-label {
+      min-height: $row;
+      font-size: 15px;
+    }
+  }
+}
+
+// Less to look at: bins, and the marks of the lists between two entities,
+// appear when you are on that row.
+@media (hover: hover) {
+  .domain-field:not(:hover, :focus-within) .icon-button,
+  .association-row:not(:hover, :focus-within) .icon-button {
+    opacity: 0;
+  }
+
+  .is-complete:not(:hover, :focus-within) select {
+    background-image: none;
   }
 }
 
@@ -948,37 +1170,72 @@ body.dark .box-option svg {
   line-height: 20px;
 }
 
-.domain-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 28px;
-}
+// Relationships. Each row is a small piece of the diagram: the two names lean
+// towards the line between them. It is dashed until everything is chosen.
 
-// Relationships. Each row is a small piece of the diagram: two entities and
-// the line between them. The line is dashed until everything is chosen.
+.association-list:not(:empty) {
+  container-type: inline-size;
+  border: 1px solid var(--edge);
+  border-radius: $radius;
+}
 
 .association-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr) $control;
+  grid-template: 48px auto / minmax(0, 1fr) 196px minmax(0, 1fr) 40px;
   align-items: center;
-  margin-bottom: 12px;
+  padding: 0 4px;
+  scroll-margin: 90px;
+
+  & + & {
+    border-top: 1px solid var(--line);
+  }
+
+  // The boxes only show up when they are needed, as on the entities.
+  select {
+    height: 38px;
+    border-color: transparent;
+    background-color: transparent;
+
+    &:hover {
+      border-color: var(--edge);
+    }
+
+    &[aria-invalid='true'] {
+      border-color: var(--danger);
+    }
+
+    // Still to be chosen
+    &:has(option[value='']:checked) {
+      border: 1px dashed var(--edge);
+      color: var(--muted);
+      font-weight: 400;
+    }
+  }
 
   .icon-button {
-    margin-left: 8px;
+    grid-row: 1;
+    grid-column: -2;
+    width: 40px;
+    height: 40px;
+  }
+
+  .problem {
+    grid-column: 1 / -1;
+    padding: 0 13px 12px;
+    text-align: center;
   }
 }
 
 .association-entity {
-  padding: 0 24px 0 12px;
-  border-style: dashed;
-  background-position: right 9px center;
+  padding: 0 24px 0 9px;
+  background-position: right 7px center;
+  font-weight: 600;
 
-  .is-complete & {
-    border-color: var(--ink);
-    border-style: solid;
-    background-color: var(--tint);
-    font-weight: 600;
+  &:first-child {
+    padding: 0 9px 0 24px;
+    background-position: left 9px center;
+    text-align: right;
+    text-align-last: right;
   }
 }
 
@@ -987,38 +1244,38 @@ body.dark .box-option svg {
   align-items: center;
 
   select {
-    flex: 0 0 114px;
-    padding: 0 16px 0 4px;
-    border-color: transparent;
-    background-color: transparent;
-    background-position: right 2px center;
+    flex: 0 0 116px;
+    padding: 0 18px 0 6px;
+    background-position: right 4px center;
     background-size: 10px;
+    color: var(--muted);
     font-size: 14px;
     text-align: center;
     text-align-last: center;
-
-    &:hover {
-      background-color: var(--tint);
-    }
   }
 }
 
 .association-end {
   position: relative;
   flex: 1;
+  box-sizing: border-box;
   height: 20px;
   margin-top: -20px;
+  padding: 0 4px;
   border-bottom: 2px dashed var(--edge);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 18px;
-  text-align: center;
+
+  &:last-child {
+    text-align: right;
+  }
 
   // The star of this font is small and sits high.
   &.is-many {
-    font-size: 24px;
-    line-height: 27px;
+    font-size: 22px;
+    line-height: 26px;
   }
 
   .is-complete & {
@@ -1045,8 +1302,40 @@ body.dark .box-option svg {
   }
 }
 
-#add-association {
-  margin-top: 8px;
+// Too narrow for names and type on one line: the type goes below the line.
+@container (max-width: 500px) {
+  .association-row {
+    grid-template: 42px 34px auto / minmax(0, 1fr) 20px 20px minmax(0, 1fr);
+    padding: 0 0 6px;
+
+    .icon-button {
+      grid-row: 2;
+      justify-self: end;
+      height: 34px;
+    }
+  }
+
+  .association-entity {
+    padding: 0 20px 0 7px;
+    background-position: right 5px center;
+
+    &:first-child {
+      padding: 0 7px 0 20px;
+      background-position: left 5px center;
+    }
+  }
+
+  .association-link {
+    display: contents;
+
+    select {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: 130px;
+      height: 34px;
+    }
+  }
 }
 
 // Dependencies, one after the other with the button behind them
@@ -1103,14 +1392,43 @@ body.dark .box-option svg {
 // Diagram
 
 .form:has(.diagram) {
+  display: flex;
+  flex-direction: column;
   max-width: none !important; // diagrams can use the whole width
+
+  .page {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
 }
 
+// A sheet of grid paper that fills the page. --x and --y are how far it has been
+// dragged.
 .diagram {
-  overflow-x: auto;
+  flex: 1 0 320px;
+  box-sizing: border-box;
+  padding: 28px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: $radius;
+  background-image: linear-gradient(var(--tint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tint) 1px, transparent 1px);
+  background-position: var(--x, 0) var(--y, 0);
+  background-size: calc(28px * var(--zoom, 1)) calc(28px * var(--zoom, 1));
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  @include focus-ring;
+
+  &:active {
+    cursor: grabbing;
+  }
 
   svg {
     display: block;
+    margin: 0 auto;
+    transform: translate(var(--x, 0), var(--y, 0)) scale(var(--zoom, 1));
   }
 
   g {
@@ -1123,6 +1441,14 @@ body.dark .box-option svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
+}
+
+.diagram-zoom {
+  display: flex;
+
+  .icon-button:hover {
+    color: var(--ink);
+  }
 }
 
 .export {
@@ -1229,12 +1555,11 @@ body.dark .box-option svg {
 
   ul {
     margin: 0;
-    padding: 12px 0;
     list-style: none;
   }
 }
 
-.mcp-class {
+.mcp-stage .mcp-class {
   background: #7dfb99;
   font-size: 15px;
   overflow-wrap: anywhere;
@@ -1246,7 +1571,7 @@ body.dark .box-option svg {
   }
 
   .mcp-fields {
-    padding-inline: 16px;
+    padding: 12px 16px;
     line-height: 28px;
 
     span {
@@ -1255,6 +1580,7 @@ body.dark .box-option svg {
   }
 
   .mcp-tools {
+    padding: 12px 0;
     border-top: 2px solid #0d2f2b;
   }
 
@@ -1288,7 +1614,7 @@ body.dark .box-option svg {
   }
 }
 
-.mcp-chat {
+.mcp-stage .mcp-chat {
   display: flex;
   flex-direction: column;
   height: 440px;
@@ -1354,7 +1680,7 @@ body.dark .box-option svg {
 }
 
 // The square corner points at who is talking.
-.mcp-message {
+.mcp-stage .mcp-message {
   flex-shrink: 0;
   box-sizing: border-box;
   max-width: 88%;
@@ -1371,7 +1697,7 @@ body.dark .box-option svg {
   }
 
   // Requests that follow start a little lower.
-  * + &.is-mine {
+  &.is-mine:not(:first-child) {
     margin-top: 12px;
   }
 
@@ -1525,6 +1851,10 @@ body.dark .box-option svg {
     margin-bottom: 20px;
   }
 
+  .page:has(> .domain-tools) > .page-title {
+    top: $bar;
+  }
+
   // Below the bar, except on phones where it covers the page.
   .dialog-dependencies {
     top: $bar + 16px;
@@ -1564,6 +1894,18 @@ body.dark .box-option svg {
     flex-wrap: wrap;
   }
 
+  .halves .page-title {
+    gap: 8px;
+
+    .button {
+      padding: 0 14px;
+    }
+  }
+
+  .halves > :last-child .page-title {
+    flex-wrap: wrap;
+  }
+
   .diagram-actions {
     justify-content: space-between;
     gap: 8px;
@@ -1587,12 +1929,26 @@ body.dark .box-option svg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  // Rows as high as a finger needs.
   .domain-description {
-    padding: 12px 8px 12px 16px;
+    scroll-margin: 185px 0 90px;
 
     .domain-row {
-      grid-template-columns: minmax(0, 1fr) 112px $control;
+      grid-template-columns: minmax(0, 1fr) 156px $control;
+      scroll-margin: 185px 0 175px;
     }
+
+    .input,
+    .type-button,
+    .icon-button,
+    .domain-more .button,
+    .checkbox-label {
+      height: $control;
+    }
+  }
+
+  .search .input {
+    padding: 0 0 0 38px;
   }
 
   .type-button svg {
@@ -1632,77 +1988,6 @@ body.dark .box-option svg {
     height: 40px;
     padding: 0 12px;
     line-height: 38px;
-  }
-
-  // One above the other, with the line going down.
-  .association-row {
-    grid-template-columns: minmax(0, 1fr) $control;
-    margin-bottom: 24px;
-
-    .icon-button {
-      grid-row: 1;
-      grid-column: 2;
-    }
-  }
-
-  .association-entity {
-    grid-column: 1;
-  }
-
-  .association-link {
-    position: relative;
-    grid-column: 1;
-    height: 72px;
-    padding-left: 56px;
-
-    select {
-      text-align: left;
-      text-align-last: left;
-    }
-  }
-
-  .association-end {
-    position: absolute;
-    left: 28px;
-    box-sizing: border-box;
-    width: 24px;
-    height: 50%;
-    margin: 0;
-    border-bottom: 0 !important;
-    border-left: 2px dashed var(--edge);
-    line-height: 36px;
-
-    &.is-many {
-      line-height: 46px;
-    }
-
-    .is-complete & {
-      border-left: 2px solid var(--ink);
-    }
-
-    &:first-child {
-      top: 0;
-    }
-
-    &:last-child {
-      bottom: 0;
-    }
-
-    .is-complete &.has-arrow::after {
-      left: -6px;
-      width: 10px;
-      height: 9px;
-    }
-
-    &:first-child::after {
-      top: 0;
-      clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    }
-
-    &:last-child::after {
-      bottom: 0 !important;
-      clip-path: polygon(0 0, 100% 0, 50% 100%);
-    }
   }
 
   .actions .actions-container {
@@ -1802,18 +2087,6 @@ body.dark .box-option svg {
     &:last-child {
       transform-origin: left;
     }
-
-    @media (max-width: $phone) {
-      animation-name: line-grow-down;
-
-      &:first-child {
-        transform-origin: bottom;
-      }
-
-      &:last-child {
-        transform-origin: top;
-      }
-    }
   }
 
   // The build file, also when another build tool is chosen.
@@ -1891,12 +2164,6 @@ body.dark .box-option svg {
   @keyframes line-grow {
     from {
       transform: scaleX(0);
-    }
-  }
-
-  @keyframes line-grow-down {
-    from {
-      transform: scaleY(0);
     }
   }
 

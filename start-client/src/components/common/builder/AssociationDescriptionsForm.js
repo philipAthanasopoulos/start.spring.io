@@ -7,6 +7,7 @@ import { InitializrContext } from '../../reducer/Initializr'
 import useRows from '../../utils/Rows'
 import kinds, { hasArrow } from '../UmlGraph/kinds'
 import { Button } from '../form'
+import findProblems from './problems'
 
 function End({ kind, end }) {
   return (
@@ -61,9 +62,23 @@ function AssociationDescriptionsForm() {
     </option>
   ))
 
+  const problems = findProblems(values).links
+
   return (
-    <Control text='Relationships'>
-      <div ref={rows.list}>
+    <Control
+      text='Relationships'
+      action={
+        (names.length > 0 || associations.length > 0) && (
+          <Button
+            id='add-association'
+            onClick={() => rows.add(handleAddAssociation)}
+          >
+            Add relationship
+          </Button>
+        )
+      }
+    >
+      <div ref={rows.list} className='association-list'>
         {associations.map((association, index) => {
           const { firstClassName, secondClassName, assotiationType } =
             association
@@ -81,6 +96,10 @@ function AssociationDescriptionsForm() {
                 id={`select-firstClassName-${index}`}
                 className='association-entity'
                 aria-label='First entity'
+                aria-invalid={!!problems[index]}
+                aria-describedby={
+                  problems[index] ? `association-problem-${index}` : undefined
+                }
                 value={firstClassName || ''}
                 onChange={event =>
                   handleAssociationChange(
@@ -142,20 +161,20 @@ function AssociationDescriptionsForm() {
               >
                 <BiTrash />
               </button>
+              {problems[index] && (
+                <p id={`association-problem-${index}`} className='problem'>
+                  {problems[index]}
+                </p>
+              )}
             </div>
           )
         })}
       </div>
-      {names.length > 0 || associations.length > 0 ? (
-        <Button
-          id='add-association'
-          onClick={() => rows.add(handleAddAssociation)}
-        >
-          Add relationship
-        </Button>
-      ) : (
+      {associations.length === 0 && (
         <p className='page-note'>
-          Relationships link your entities. Add an entity to start.
+          {names.length > 0
+            ? 'Link your entities, like one customer to many orders.'
+            : 'Relationships link your entities. Add an entity to start.'}
         </p>
       )}
     </Control>

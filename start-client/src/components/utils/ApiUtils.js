@@ -1,4 +1,5 @@
 import get from 'lodash/get'
+import pickBy from 'lodash/pickBy'
 import querystring from 'querystring'
 import set from 'lodash/set'
 
@@ -269,7 +270,7 @@ export const isValidDependency = function isValidDependency(boot, dependency) {
 
 export const getProject = function getProject(url, values, config) {
   return new Promise((resolve, reject) => {
-    const params = querystring.stringify({
+    const details = {
       type: get(values, 'project'),
       language: get(values, 'language'),
       bootVersion: get(values, 'boot'),
@@ -281,7 +282,11 @@ export const getProject = function getProject(url, values, config) {
       packageName: get(values, 'meta.packageName'),
       packaging: get(values, 'meta.packaging'),
       javaVersion: get(values, 'meta.java'),
-    })
+    }
+    // The API has its own defaults, but only for what is left out.
+    const params = querystring.stringify(
+      pickBy(details, value => value !== undefined)
+    )
     let paramsDependencies = get(values, 'dependencies', [])
       .map(dependency => {
         const dep = config.find(it => it.id === dependency)

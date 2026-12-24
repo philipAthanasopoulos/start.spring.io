@@ -1,13 +1,15 @@
 import PropTypes from 'prop-types'
 import React, { useContext, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import get from 'lodash/get'
-import { BiSearch, BiTrash, BiX } from 'react-icons/bi'
-import { Control, FieldInput } from './index'
+import { BiPlus, BiSearch, BiTrash, BiX } from 'react-icons/bi'
+import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
 import useRows from '../../utils/Rows'
 import { Button } from '../form'
 import ConfirmDialog from './ConfirmDialog'
 import TypePicker from './TypePicker'
+import findProblems from './problems'
 
 const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
 
@@ -26,7 +28,58 @@ const describeLoss = ({ className, fields }, associations) => {
     : 'It has no fields or relationships.'
 }
 
-function Entity({ description, index, hidden, onRename, onRemove }) {
+// A name in the class box, with what is wrong with it below.
+function NameInput({
+  id,
+  label,
+  value,
+  placeholder,
+  problem,
+  onChange,
+  onEnter,
+}) {
+  return (
+    <>
+      <input
+        type='text'
+        id={id}
+        className='input'
+        aria-label={label}
+        aria-invalid={!!problem}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        placeholder={placeholder}
+        autoComplete='off'
+        autoCapitalize='off'
+        spellCheck='false'
+        value={value}
+        onChange={onChange}
+        onKeyDown={event => {
+          if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return
+          // It would generate the project.
+          event.preventDefault()
+          if (!event.nativeEvent.isComposing) onEnter()
+        }}
+      />
+      {problem && (
+        <p id={`${id}-problem`} className='problem'>
+          {problem}
+        </p>
+      )}
+    </>
+  )
+}
+
+NameInput.propTypes = {
+  id: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string.isRequired,
+  placeholder: PropTypes.string.isRequired,
+  problem: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired,
+  onEnter: PropTypes.func.isRequired,
+}
+
+function Entity({ description, index, problems, hidden, onRename, onRemove }) {
   const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
   const rows = useRows()
   const linkedName = useRef('')
@@ -97,6 +150,17 @@ function Entity({ description, index, hidden, onRename, onRemove }) {
     dispatchInitializr({ type: 'ADD_FIELD', payload: { classIndex: index } })
   }
 
+  // Enter goes on to the next field, and makes it if there is none.
+  const handleEnter = () => {
+    const blank = description.fields.findIndex(({ fieldName }) => !fieldName)
+    if (blank < 0) rows.add(handleAddField)
+    else rows.list.current.children[blank].querySelector('input').focus()
+  }
+
+  const idIndex = description.fields.findIndex(
+    ({ fieldName }) => fieldName === 'id'
+  )
+
   const handleToggleRestController = event => {
     dispatchInitializr({
       type: 'TOGGLE_REST_CONTROLLER',
@@ -118,7 +182,12 @@ function Entity({ description, index, hidden, onRename, onRemove }) {
   }
 
   return (
-    <div className='domain-description' hidden={hidden}>
+    <div
+      className='domain-description'
+      role='group'
+      aria-label={description.className || 'New entity'}
+      hidden={hidden}
+    >
       <div
         className='domain-row domain-name'
         onFocus={() => {
@@ -126,12 +195,14 @@ function Entity({ description, index, hidden, onRename, onRemove }) {
           linkedName.current = isTaken(className) ? '' : className
         }}
       >
-        <FieldInput
+        <NameInput
           id={`input-domainClassName-${index}`}
+          label='Entity name'
           value={description.className || ''}
-          text='Name'
-          placeholder='e.g. User'
+          placeholder='Entity name, e.g. User'
+          problem={problems.name}
           onChange={handleClassNameChange}
+          onEnter={handleEnter}
         />
         <button
           type='button'
@@ -146,36 +217,38 @@ function Entity({ description, index, hidden, onRename, onRemove }) {
       <div ref={rows.list}>
         {description.fields.map((field, fieldIndex) => (
           <div key={fieldIndex} className='domain-row domain-field'>
-            <FieldInput
+            <NameInput
               id={`input-fieldName-${index}-${fieldIndex}`}
+              label='Field name'
               value={field.fieldName || ''}
-              text='Field name'
-              placeholder='e.g. firstName'
+              placeholder='Field name, e.g. firstName'
+              problem={problems.fields[fieldIndex]}
               onChange={event => handleFieldNameChange(event, fieldIndex)}
+              onEnter={handleEnter}
             />
             <TypePicker
               id={`fieldType-${index}-${fieldIndex}`}
               value={field.classType || ''}
               onChange={value => handleFieldTypeChange(value, fieldIndex)}
             />
-            <button
-              type='button'
-              className='icon-button'
-              onClick={() => rows.remove(fieldIndex, handleRemoveField)}
-              title='Remove field'
-              aria-label='Remove field'
-            >
-              <BiTrash />
-            </button>
+            {/* Without an id the project does not start. */}
+            {fieldIndex !== idIndex && (
+              <button
+                type='button'
+                className='icon-button'
+                onClick={() => rows.remove(fieldIndex, handleRemoveField)}
+                title='Remove field'
+                aria-label={`Remove field ${field.fieldName}`}
+              >
+                <BiTrash />
+              </button>
+            )}
           </div>
         ))}
       </div>
       <div className='domain-more'>
-        <Button
-          id={`add-field-${index}`}
-          onClick={() => rows.add(handleAddField)}
-        >
-          Add field
+        <Button id={`add-field-${index}`} onClick={handleEnter}>
+          <BiPlus /> Add field
         </Button>
         <div className='domain-options'>
           <label
@@ -223,6 +296,10 @@ Entity.propTypes = {
     generateFrontendController: PropTypes.bool,
   }).isRequired,
   index: PropTypes.number.isRequired,
+  problems: PropTypes.shape({
+    name: PropTypes.string,
+    fields: PropTypes.arrayOf(PropTypes.string),
+  }).isRequired,
   hidden: PropTypes.bool.isRequired,
   onRename: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
@@ -288,58 +365,51 @@ function DomainClassForm() {
     dispatchInitializr({ type: 'ADD_DOMAIN_CLASS' })
   }
 
+  const problems = findProblems(values)
+
+  const showProblem = () => {
+    // A search can hide it.
+    flushSync(() => setSearch({ query: '', renamed: [] }))
+    const input = document.querySelector('.halves [aria-invalid=true]')
+    input.focus({ preventScroll: true })
+    input.scrollIntoView({ block: 'center' })
+  }
+
   return (
     <Control
       text='Entities'
       action={
-        isSearchable && (
-          <div className='search'>
-            <BiSearch />
-            <input
-              type='search'
-              id='search-entities'
-              className='input'
-              aria-label='Search entities by name'
-              placeholder='Search by name'
-              value={query}
-              onChange={event =>
-                setSearch({ query: event.target.value, renamed: [] })
-              }
-              onKeyDown={event => {
-                // Enter would generate the project.
-                if (event.key === 'Enter') event.preventDefault()
-              }}
-            />
-          </div>
-        )
+        <div className='domain-actions'>
+          {isSearchable && (
+            <div className='search'>
+              <BiSearch />
+              <input
+                type='search'
+                id='search-entities'
+                className='input'
+                aria-label='Search entities by name'
+                placeholder='Search'
+                value={query}
+                onChange={event =>
+                  setSearch({ query: event.target.value, renamed: [] })
+                }
+                onKeyDown={event => {
+                  // Enter would generate the project.
+                  if (event.key === 'Enter') event.preventDefault()
+                }}
+              />
+            </div>
+          )}
+          <Button
+            id='add-domain-class'
+            onClick={() => rows.add(handleAddDomainClass)}
+          >
+            Add entity
+          </Button>
+        </div>
       }
     >
-      <p className='page-note search-note' role='status'>
-        {!entities.some(isFound) &&
-          text &&
-          `No entity has “${query.trim()}” in its name.`}
-      </p>
-      <div ref={rows.list}>
-        {entities.map((description, index) => (
-          <Entity
-            key={`description-${index}`}
-            description={description}
-            index={index}
-            hidden={!isFound(description)}
-            onRename={name =>
-              text && setSearch({ query, renamed: [...renamed, name] })
-            }
-            onRemove={() => setRemoving(index)}
-          />
-        ))}
-      </div>
-      <div className='domain-footer'>
-        <Button
-          id='add-domain-class'
-          onClick={() => rows.add(handleAddDomainClass)}
-        >
-          Add entity
-        </Button>
+      <div className='domain-tools'>
         {entities.length > 0 && (
           <label className='checkbox-label' htmlFor='use-lombok-checkbox'>
             <input
@@ -352,6 +422,37 @@ function DomainClassForm() {
             Use Lombok
           </label>
         )}
+        {problems.count > 0 && (
+          <button type='button' className='problem-link' onClick={showProblem}>
+            Show {count(problems.count, 'problem')}
+          </button>
+        )}
+      </div>
+      {entities.length === 0 && (
+        <p className='page-note'>
+          An entity is something your app keeps, like a customer or an order.
+          Each one gets its own table.
+        </p>
+      )}
+      <p className='page-note search-note' role='status'>
+        {!entities.some(isFound) &&
+          text &&
+          `No entity has “${query.trim()}” in its name.`}
+      </p>
+      <div ref={rows.list}>
+        {entities.map((description, index) => (
+          <Entity
+            key={`description-${index}`}
+            description={description}
+            index={index}
+            problems={problems.entities[index]}
+            hidden={!isFound(description)}
+            onRename={name =>
+              text && setSearch({ query, renamed: [...renamed, name] })
+            }
+            onRemove={() => setRemoving(index)}
+          />
+        ))}
       </div>
       {entities[removing] && (
         <ConfirmDialog

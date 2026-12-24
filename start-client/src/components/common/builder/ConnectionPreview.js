@@ -29,6 +29,12 @@ const writeSettings = (url = '', username = '', password = '') =>
     `JDBC_DATABASE_PASSWORD=${password}`,
   ].join('\n')
 
+export const writeConnection = (database, name) =>
+  writeSettings(
+    database.url(`«${name}»`),
+    ...(database.isFile ? [] : ['«username»', '«password»'])
+  )
+
 function CopyButton({ text }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -72,10 +78,7 @@ export default function ConnectionPreview({
     )
   }
   const name = (artifact || '').replace(/\W+/g, '_') || 'demo'
-  const settings = writeSettings(
-    database.url(`«${name}»`),
-    ...(database.isFile ? [] : ['«username»', '«password»'])
-  )
+  const settings = writeConnection(database, name)
   return (
     <aside className='project-preview is-needed' aria-live='polite'>
       <section>

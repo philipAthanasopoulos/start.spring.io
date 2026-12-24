@@ -24,8 +24,15 @@ const frames = row => [
   },
 ]
 
+// Brings a new row into view and puts the cursor in it. The page is shorter
+// while the row unfolds, so it can need another nudge afterwards.
 export const unfold = row => {
-  if (!isStill()) row.animate(frames(row), { duration: 320, easing })
+  const show = () => row.scrollIntoView({ block: 'nearest' })
+  show()
+  row.querySelector('input, select')?.focus({ preventScroll: true })
+  if (isStill()) return
+  const unfolding = row.animate(frames(row), { duration: 320, easing })
+  unfolding.onfinish = show
 }
 
 // Stays folded, so the row must be removed or the animation cancelled.

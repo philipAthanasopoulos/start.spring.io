@@ -87,7 +87,7 @@ describe('toTables', () => {
     expect(tables.map(write)).toEqual([
       'orderitems (id)',
       'dishes (id)',
-      'orderitems_dishes (order_item_id, dishes_id)',
+      'orderitems_dishes (orderitems_id, dishes_id)',
     ])
     expect(links).toEqual([
       { from: 0, to: 2, ends: ['one', 'many'] },

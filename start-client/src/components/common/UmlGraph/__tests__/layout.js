@@ -1,4 +1,4 @@
-import layout from '../layout'
+import layout, { withoutBetween } from '../layout'
 
 const boxOf = () => ({ width: 160, height: 104 })
 const sizes = count => Array.from({ length: count }, boxOf)
@@ -55,6 +55,33 @@ describe('layout', () => {
       boxes.slice(i + 1).forEach(other => {
         expect(overlap(box, other)).toBe(false)
       })
+    })
+  })
+
+  it('should keep everything in place without the tables in between', () => {
+    // 0 and 1 are linked through table 3, and 2 is linked to itself through 4.
+    const links = [
+      { from: 0, to: 3 },
+      { from: 3, to: 1 },
+      { from: 1, to: 2 },
+      { from: 2, to: 4 },
+      { from: 4, to: 2 },
+    ]
+    const plan = layout(sizes(5), links, 1000)
+    const { boxes, lines, width, height } = withoutBetween(plan, links, 3)
+    expect({ width, height }).toEqual({
+      width: plan.width,
+      height: plan.height,
+    })
+    expect(boxes).toEqual(plan.boxes.slice(0, 3))
+    expect(lines).toHaveLength(3)
+    expect(lines[1]).toBe(plan.lines[2])
+    ;[
+      [lines[0], plan.lines[0], plan.lines[1]],
+      [lines[2], plan.lines[3], plan.lines[4]],
+    ].forEach(([line, first, second]) => {
+      expect(line.ends).toEqual([first.ends[0], second.ends[1]])
+      expect(line.path.match(/M/g)).toHaveLength(1)
     })
   })
 })

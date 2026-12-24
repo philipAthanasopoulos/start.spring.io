@@ -6,6 +6,8 @@ import { VscMcp } from 'react-icons/vsc'
 import { Link } from 'react-router'
 import { Logo } from '../layout'
 import { AppContext } from '../../reducer/App'
+import { InitializrContext } from '../../reducer/Initializr'
+import findProblems from '../builder/problems'
 import Media from '../layout/Media'
 
 const tabs = [
@@ -18,6 +20,7 @@ const tabs = [
 
 function Navbar() {
   const { dispatch, activeTab } = useContext(AppContext)
+  const { count } = findProblems(useContext(InitializrContext).values)
   const selected = useRef(null)
   const previous = useRef(null)
 
@@ -71,8 +74,11 @@ function Navbar() {
               onClick={() => dispatch({ type: 'SET_TAB', payload: key })}
             >
               <Icon />
-              {text}
+              <span className='navbar-text'>{text}</span>
               {badge && <span className='badge'>{badge}</span>}
+              {key === 'entities' && count > 0 && (
+                <span className='badge is-problem'>{count} to fix</span>
+              )}
             </button>
             {activeTab === key && <span className='navbar-marker' />}
           </li>

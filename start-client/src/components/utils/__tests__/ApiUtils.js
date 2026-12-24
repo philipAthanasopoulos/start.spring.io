@@ -408,6 +408,18 @@ describe('getProject', () => {
     )
   })
 
+  it('should leave out what has no value, for the defaults of the API', () => {
+    getProject(
+      '',
+      { project: 'foo1', meta: { artifact: 'foo7', description: '' } },
+      []
+    )
+    expect(fetch.mock.calls.length).toEqual(1)
+    expectSent(
+      `type=foo1&baseDir=foo7&artifactId=foo7&description=&dependencies=${added}`
+    )
+  })
+
   it('should call the right service with the right parameters (no dependency)', () => {
     const values = {
       project: 'foo1',

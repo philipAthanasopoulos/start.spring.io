@@ -10,7 +10,7 @@ $gutter: clamp(20px, 4vw, 56px);
 $fold: 0.6s cubic-bezier(0.6, 0, 0.2, 1);
 $lean: 3.5deg;
 $panel: calc((min(100vw, 1400px) - 2 * #{$gutter}) / 4);
-$flap: 276px;
+$flap: 380px;
 
 .home {
   min-height: 100vh;
@@ -54,6 +54,7 @@ $flap: 276px;
   }
 
   a:focus-visible,
+  button:focus-visible,
   input:focus-visible {
     outline: 3px solid $crane;
     outline-offset: 3px;
@@ -97,6 +98,14 @@ $flap: 276px;
   }
 }
 
+button.home-link {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .home-cta {
   display: inline-block;
   padding: 16px 28px;
@@ -122,13 +131,19 @@ $flap: 276px;
 
 .home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 1fr);
-  gap: 32px 64px;
-  align-items: end;
-  padding-block: clamp(32px, 5vw, 72px) clamp(40px, 4vw, 56px);
+  grid-template-columns: minmax(300px, 1fr) 2fr;
+  grid-template-rows: auto 1fr;
+  gap: 32px;
+  min-height: calc(100vh - 84px);
+  min-height: calc(100svh - 84px);
+  padding-block: clamp(16px, 2.4vw, 36px) 32px;
 
   h1 {
-    font-size: clamp(42px, 6.4vw, 92px);
+    grid-column: 1 / -1;
+    // As wide as the page, as long as the crane still fits below.
+    font-size: min(10.1vw, 17.5vh, 146px);
+    letter-spacing: -0.04em;
+    line-height: 1;
 
     span {
       display: block;
@@ -139,10 +154,65 @@ $flap: 276px;
 .home-intro {
   display: grid;
   gap: 24px;
+  align-content: center;
   justify-items: start;
 
   p {
     max-width: 42ch;
+    font-size: 18px;
+  }
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+}
+
+.home-crane {
+  position: relative;
+  min-height: 260px;
+
+  // Only there when motion is reduced.
+  .crane-figure {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+// Drawn over the page, but below the sheet that takes its place.
+.home-crane-art {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  path {
+    fill: rgba(#031310, 0.5);
+  }
+
+  polygon {
+    stroke-width: 0.8;
+    stroke-linejoin: round;
+  }
+}
+
+.crane-figure {
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  path {
+    fill: rgba(#031310, 0.5);
+  }
+
+  polygon {
+    stroke-width: 0.8px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
   }
 }
 
@@ -150,10 +220,36 @@ $flap: 276px;
 
 .home-sheet {
   --panel: #{$panel};
+  position: relative;
+  z-index: 2;
   display: flex;
   max-width: 1400px;
   margin: 0 auto;
   padding: 0 $gutter 32px;
+  scroll-margin-top: 22vh;
+  transition: margin-bottom $fold;
+
+  .fold-face > * {
+    transition: opacity 0.4s 0.25s;
+  }
+
+  // Still a crane: the sheet waits, flat and blank, to take over from it.
+  &.is-flat {
+    opacity: 0;
+    transition: opacity 0.15s, margin-bottom $fold;
+
+    .fold {
+      transform: none;
+    }
+
+    .fold-face {
+      background: $paper;
+    }
+
+    .fold-face > * {
+      opacity: 0;
+    }
+  }
 }
 
 .fold {
@@ -205,49 +301,93 @@ $flap: 276px;
   }
 }
 
-// The database choice hangs below the diagram and folds down from its edge.
+// The builder's tiles, with the picture above the name.
+.home .box-option .radio-content {
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+}
+
+// The database, on a second row below the first, like a folded map.
 .home-flap {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: var(--panel);
-  height: $flap;
-  transition: visibility 0s;
+  // The colours of the builder's controls, on paper.
+  --ink: #{$table};
+  --edge: #6f9384;
+  --tint: #{$paper};
+  --focus: #{$table};
 
-  &.is-shut {
-    visibility: hidden;
-    transition: visibility 0s 0.6s;
-
-    .home-flap-face {
-      transform: scaleY(0);
-    }
+  .fold-face {
+    padding-block: 24px;
+    background: $paper-shade;
   }
 
-  fieldset {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin: 0;
+  .fold-up .fold-face {
+    background: $paper-deep;
   }
 
-  legend {
-    margin-bottom: 6px;
-    font-size: 20px;
+  h2 {
+    margin-bottom: 14px;
   }
 
   p {
-    margin: 14px 0 6px;
+    margin-bottom: 8px;
     font-size: 15px;
     line-height: 1.4;
   }
+
+  pre + p {
+    margin-top: 20px;
+  }
+
+  .box-options {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .box-option .radio-content {
+    height: 104px;
+    font-size: 13px;
+
+    svg {
+      width: 32px;
+      height: 32px;
+    }
+  }
 }
 
-.home-flap-face {
-  height: 100%;
-  padding: 20px;
-  background: $paper-deep;
-  color: $table;
-  transform-origin: top;
-  transition: transform $fold;
+@media (min-width: 1201px) {
+  .home-sheet.has-flap {
+    margin-bottom: $flap;
+  }
+
+  .home-flap {
+    position: absolute;
+    // Overlaps the first row slightly, so no gap shows at the crease.
+    top: calc(100% - 33px);
+    left: $gutter;
+    display: flex;
+
+    .fold {
+      width: var(--panel);
+    }
+
+    .fold-face {
+      height: $flap;
+      min-height: 0;
+      transform-origin: top;
+    }
+
+    .box-option .radio-content {
+      font-size: clamp(12px, 0.9vw, 13px);
+    }
+
+    .fold.is-folded .fold-face,
+    .is-flat & .fold-face {
+      transform: scaleY(0);
+    }
+  }
 }
 
 .home-sheet-code {
@@ -278,6 +418,7 @@ $flap: 276px;
   border: 2px solid $table;
 
   label {
+    position: relative;
     display: block;
     font-size: 13px;
   }
@@ -296,6 +437,40 @@ $flap: 276px;
   }
 }
 
+// Floats over the class name until you click it. It is part of the label, so a
+// click on it ends up in the input too.
+.home-hint {
+  position: absolute;
+  right: 6px;
+  bottom: 1px;
+  padding: 5px 12px 13px;
+  // One folded corner, and a tip that points at the input.
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% calc(100% - 8px),
+    calc(50% + 8px) calc(100% - 8px),
+    50% 100%,
+    calc(50% - 8px) calc(100% - 8px),
+    0 calc(100% - 8px)
+  );
+  background: $table;
+  color: $paper;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: home-hint 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes home-hint {
+  to {
+    transform: translateY(-6px);
+  }
+}
+
 .home-diagram-line {
   margin-left: 28px;
   padding: 10px 0 10px 14px;
@@ -303,8 +478,7 @@ $flap: 276px;
   font-size: 13px;
 }
 
-.home-sheet fieldset,
-.home-uml fieldset {
+.home-sheet fieldset {
   margin: 20px 0 0;
   padding: 0;
   border: 0;
@@ -335,26 +509,6 @@ $flap: 276px;
   outline-color: $table;
 }
 
-.home-sheet-note {
-  max-width: 1400px;
-  margin: 0 auto !important;
-  padding: 16px $gutter 0 !important;
-  color: $moss;
-  font-size: 15px;
-  transition: min-height $fold;
-}
-
-@media (min-width: 1201px) {
-  // Beside the flap, which is as tall as this note while it is open.
-  .home-sheet-note {
-    padding-left: calc(#{$gutter} + #{$panel} + 24px) !important;
-  }
-
-  .has-flap + .home-sheet-note {
-    min-height: $flap;
-  }
-}
-
 .home-uml {
   --panel: #{$panel};
   display: grid;
@@ -368,37 +522,130 @@ $flap: 276px;
     font-size: clamp(30px, 2.7vw, 38px);
   }
 
-  fieldset input {
-    accent-color: $crane;
+  p {
+    text-wrap: pretty;
+  }
+
+  h3 {
+    margin: 24px 0 10px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .box-options {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .box-option .radio-content {
+    height: 76px;
   }
 }
 
 .home-uml-text {
+  // The colours of the builder's controls, on the table.
+  --ink: #{$paper};
+  --edge: #6f9384;
+  --tint: #17443b;
+  --focus: #{$crane};
   padding-right: 32px;
+
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  > label input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: $crane;
+  }
+}
+
+// A line with both of its ends, on a tile.
+.uml-whole {
+  display: flex;
+  width: 100%;
+  padding: 0 12px;
+
+  .uml-line {
+    margin-top: 20px;
+
+    span {
+      font-size: 16px;
+    }
+  }
 }
 
 .home-uml-sheet {
   display: flex;
 
   .fold-face {
-    display: flex;
-    align-items: flex-start;
-    min-height: 330px;
-    padding: 72px 0 0;
+    min-height: 0;
+    padding: 36px 0 28px;
   }
 
-  .fold:first-child .fold-face {
+  .fold:first-child .uml-row {
     padding-left: 24px;
   }
 
-  .fold:last-child .fold-face {
+  .fold:last-child .uml-row {
     padding-right: 24px;
   }
+
+  // Drawn from the crease towards both classes.
+  .uml-line {
+    animation: uml-draw 0.45s ease-out;
+  }
+
+  .uml-before {
+    --from: inset(-24px 100% -24px 0);
+  }
+
+  .uml-after {
+    --from: inset(-24px 0 -24px 100%);
+  }
+
+  .home-sheet-code {
+    animation: uml-code 0.45s ease-out;
+  }
+}
+
+@keyframes uml-draw {
+  from {
+    clip-path: var(--from);
+  }
+
+  to {
+    clip-path: inset(-24px);
+  }
+}
+
+@keyframes uml-code {
+  from {
+    opacity: 0;
+  }
+}
+
+.uml-row {
+  display: flex;
+  align-items: flex-start;
+  // As high as the class with the most fields, so all code starts level.
+  min-height: 176px;
+}
+
+.uml-code {
+  padding: 0 24px;
 }
 
 .uml-class {
   flex: none;
-  width: 150px;
+  width: 170px;
   border: 2px solid $table;
   font-size: 16px;
 
@@ -424,7 +671,7 @@ $flap: 276px;
   flex: 1;
   height: 2px;
   margin-top: 56px;
-  background: $table;
+  background: currentColor;
   transition: opacity $fold;
 
   &.is-off {
@@ -445,7 +692,7 @@ $flap: 276px;
     top: -6px;
     width: 12px;
     height: 14px;
-    background: $table;
+    background: currentColor;
   }
 }
 
@@ -481,107 +728,213 @@ $flap: 276px;
 
 .home-mcp {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px 64px;
+  // As the diagram above: the text on one panel, the rest on the others.
+  grid-template-columns: #{$panel} 1fr;
   align-items: start;
   padding-bottom: clamp(64px, 7vw, 104px);
 
   h2 {
-    margin-bottom: 24px;
-    font-size: clamp(30px, 3.4vw, 46px);
+    margin-bottom: 20px;
+    font-size: clamp(30px, 2.7vw, 38px);
   }
 
-  p {
+  > div:first-child {
     max-width: 52ch;
+    padding-right: 32px;
+  }
+
+  // Here the page itself is the table.
+  .mcp-stage {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
   }
 }
 
-.home-requests {
-  color: $table;
+// The columns go on from the diagram above, so each class sits over its files.
+.home-files {
+  --panel: #{$panel};
+  padding-block: clamp(80px, 9vw, 136px);
 
-  li {
-    background: $paper;
+  h2 {
+    margin-bottom: 20px;
+    font-size: clamp(36px, 5vw, 68px);
+    font-variant-numeric: tabular-nums;
   }
 
-  li:nth-child(even) {
-    background: $paper-shade;
+  > ul > li {
+    display: grid;
+    grid-template: auto 1fr / repeat(4, var(--panel));
+    padding-bottom: 8px;
   }
 
-  button {
+  h3 {
+    grid-area: 1 / 1;
+    padding-top: 6px;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  li > p {
+    grid-area: 2 / 1;
+    padding-right: 24px;
+    color: $moss;
+    font-size: 15px;
+  }
+
+  li ul {
+    display: grid;
+    grid-row: 1 / 3;
+    gap: 8px;
+    padding-right: 8px;
+
+    // The pages of a class, two by two.
+    &:has(> :nth-child(2)) {
+      grid-auto-rows: 1fr;
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  li li button {
     display: block;
     width: 100%;
-    padding: 20px 24px;
+    height: 100%;
+    min-height: 56px;
+    padding: 12px 24px 12px 18px;
     border: 0;
-    background: none;
-    color: inherit;
-    font-size: 20px;
+    // A sheet of paper with one folded corner.
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    background: linear-gradient(
+        45deg,
+        $paper-deep 50%,
+        transparent calc(50% + 0.5px)
+      )
+      top right / 14px 14px no-repeat $paper;
+    color: $table;
+    font: inherit;
+    font-size: 15px;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.4;
     text-align: left;
+    overflow-wrap: anywhere;
     cursor: pointer;
+
+    span {
+      display: block;
+    }
 
     &:hover {
       text-decoration: underline;
       text-underline-offset: 4px;
     }
 
+    // The clipped corner would cut off an outer ring.
     &:focus-visible {
-      outline: 3px solid $table;
+      outline-color: $table;
       outline-offset: -6px;
     }
   }
+
+  li ul:nth-of-type(even) button {
+    background-color: $paper-shade;
+  }
+
+  li li button[aria-expanded='true'] {
+    background-color: $crane;
+  }
 }
 
-.home-reply {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  transition: grid-template-rows $fold, visibility 0s 0.6s;
+.home-files-intro {
+  max-width: 52ch;
+  margin-bottom: clamp(28px, 3vw, 44px) !important;
+  text-wrap: balance;
+}
 
-  p {
+// An open file unfolds below its row.
+.home-file {
+  display: grid;
+  grid-row: 3;
+  grid-column: 2 / -1;
+  padding: 8px 8px 0 0;
+  animation: home-file $fold;
+
+  > div {
     min-height: 0;
     overflow: hidden;
-    padding: 0 24px;
+    clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+    background: linear-gradient(
+        45deg,
+        $paper-deep 50%,
+        transparent calc(50% + 0.5px)
+      )
+      top right / 28px 28px no-repeat $paper;
+    color: $table;
   }
 
-  p::after {
-    content: '';
-    display: block;
-    height: 20px;
+  p {
+    padding: 0 24px 24px;
   }
 
-  .is-open & {
-    grid-template-rows: 1fr;
-    visibility: visible;
-    transition: grid-template-rows $fold, visibility 0s;
+  .home-sheet-code {
+    width: max-content;
+    font-size: 13px;
+    white-space: pre;
   }
 }
 
-.home-files {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 40px 64px;
-  padding-block: clamp(80px, 10vw, 144px);
+.home-file-code {
+  max-height: 460px;
+  overflow: auto;
+  padding: 0 24px 24px;
+  scrollbar-color: #6f9384 transparent;
 
-  h2 {
-    font-size: clamp(30px, 3.4vw, 46px);
+  &:focus-visible {
+    outline: 3px solid $table;
+    outline-offset: -3px;
+  }
+}
+
+@keyframes home-file {
+  from {
+    grid-template-rows: 0fr;
   }
 
-  dl > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 32px;
-    padding: 14px 0;
+  to {
+    grid-template-rows: 1fr;
   }
+}
 
-  dt {
-    font-size: 20px;
+.home-file-head {
+  display: flex;
+  gap: 24px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 20px 44px 14px 24px;
+
+  strong {
+    font-size: 15px;
     font-weight: 600;
+    line-height: 1.4;
     overflow-wrap: anywhere;
   }
 
-  dd {
-    color: $moss;
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline-color: $table;
+    }
   }
 }
 
@@ -611,6 +964,21 @@ $flap: 276px;
     font-weight: 600;
     line-height: 1.25;
   }
+
+  // Drawn like the steps in an origami book.
+  .crane-figure {
+    height: auto;
+    margin-bottom: 24px;
+
+    path {
+      fill: rgba($table, 0.14);
+    }
+
+    polygon {
+      stroke: $table;
+      stroke-width: 1.25px;
+    }
+  }
 }
 
 .home-footer {
@@ -620,48 +988,6 @@ $flap: 276px;
   justify-content: space-between;
   padding-block: 32px;
   font-size: 15px;
-}
-
-// The sheet opens once, panel by panel, when the page loads.
-@media (min-width: 1201px) and (prefers-reduced-motion: no-preference) {
-  .fold:not(:first-child):not(.is-folded) {
-    animation: unfold-width $fold backwards;
-
-    .fold-face {
-      animation: unfold-face $fold backwards;
-    }
-  }
-
-  @for $i from 2 through 4 {
-    .fold:nth-child(#{$i}),
-    .fold:nth-child(#{$i}) .fold-face {
-      animation-delay: #{0.25s + ($i - 2) * 0.35s} !important;
-    }
-  }
-}
-
-@media (min-width: 1201px) and (prefers-reduced-motion: no-preference) {
-  .home-flap:not(.is-shut) .home-flap-face {
-    animation: unfold-flap $fold 1.3s backwards;
-  }
-}
-
-@keyframes unfold-flap {
-  from {
-    transform: scaleY(0);
-  }
-}
-
-@keyframes unfold-width {
-  from {
-    width: 0;
-  }
-}
-
-@keyframes unfold-face {
-  from {
-    transform: scaleX(0);
-  }
 }
 
 // Narrow screens: the same sheet, folded top to bottom.
@@ -675,7 +1001,7 @@ $flap: 276px;
     display: grid;
     grid-template-rows: 1fr;
     transform: none;
-    transition: grid-template-rows $fold, visibility 0s;
+    transition: grid-template-rows $fold, opacity 0.5s, visibility 0s;
 
     &.is-folded {
       grid-template-rows: 0fr;
@@ -695,28 +1021,50 @@ $flap: 276px;
     transform: none;
   }
 
-  .home-flap {
-    position: static;
-    display: grid;
-    grid-template-rows: 1fr;
-    width: 100%;
-    height: auto;
-    transition: grid-template-rows $fold, visibility 0s;
+  // Here the crane unfolds into the first panel, and the others follow.
+  .home-sheet.is-flat .home-flap .fold,
+  .home-sheet.is-flat .fold:not(:first-child) {
+    opacity: 0;
+  }
 
-    &.is-shut {
-      grid-template-rows: 0fr;
-      transition: grid-template-rows $fold, visibility 0s 0.6s;
+  // The entity comes next here, and has the shade of this one.
+  .home-flap .fold:last-child .fold-face {
+    background: $paper;
+  }
 
-      .home-flap-face {
-        padding-block: 0;
-        transform: none;
-      }
+  .home-files {
+    > ul > li {
+      grid-template: auto auto auto / repeat(3, 1fr);
+      padding-bottom: 28px;
+    }
+
+    h3,
+    li > p {
+      grid-area: auto / 1 / auto / -1;
+      padding: 0;
+    }
+
+    li ul {
+      grid-row: 3;
+      padding: 12px 8px 0 0;
+      align-content: start;
+    }
+
+    li li button {
+      min-height: 0;
+      padding: 14px 22px 14px 12px;
+      font-size: clamp(12px, 1.5vw, 16px);
+    }
+
+    .home-file {
+      grid-row: 4;
+      grid-column: 1 / -1;
     }
   }
 
-  .home-flap-face {
-    min-height: 0;
-    overflow: hidden;
+  .home-mcp {
+    grid-template-columns: 1fr;
+    gap: 40px;
   }
 
   .home-uml {
@@ -733,78 +1081,100 @@ $flap: 276px;
     flex-direction: column;
 
     .fold-face {
-      flex-direction: column;
-      min-height: 0;
-      padding: 0 24px;
+      padding: 0 12px 0 24px;
     }
 
     .fold:first-child .fold-face {
       padding-top: 28px;
     }
 
-    .fold:last-child:not(.is-folded) .fold-face {
-      padding-bottom: 28px;
+    .fold:nth-child(n) .uml-row {
+      flex-direction: column;
+      min-height: 0;
+      padding: 0;
+    }
+
+    // The line to the next class goes on past the code.
+    .uml-code {
+      padding: 14px 0 28px;
+
+      &.has-line {
+        margin-left: 48px;
+        padding: 0 0 0 14px;
+        border-left: 2px solid;
+      }
+    }
+
+    .uml-line {
+      flex: none;
+      width: 2px;
+      height: 36px;
+      margin: 0 0 0 48px;
+
+      span {
+        left: 14px;
+        right: auto;
+        bottom: auto;
+        padding: 0;
+      }
+
+      &.is-off {
+        display: none;
+      }
+
+      &.has-arrow::after {
+        left: -6px;
+        right: auto;
+        width: 14px;
+        height: 12px;
+      }
+    }
+
+    .uml-before {
+      --from: inset(0 -40px 100% -12px);
+
+      span {
+        bottom: 6px;
+      }
+
+      &.has-arrow::after {
+        top: auto;
+        bottom: 0;
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+      }
+    }
+
+    .uml-after {
+      --from: inset(100% -40px 0 -12px);
+
+      span {
+        top: 6px;
+      }
+
+      &.has-arrow::after {
+        top: 0;
+        clip-path: polygon(50% 0, 100% 100%, 0 100%);
+      }
     }
   }
 
   .uml-class {
     width: min(100%, 240px);
   }
-
-  .uml-line {
-    flex: none;
-    width: 2px;
-    height: 36px;
-    margin: 0 0 0 48px;
-
-    span {
-      left: 14px;
-      right: auto;
-      bottom: auto;
-      padding: 0;
-    }
-
-    &.has-arrow::after {
-      left: -6px;
-      right: auto;
-      width: 14px;
-      height: 12px;
-    }
-  }
-
-  .uml-before {
-    span {
-      bottom: 6px;
-    }
-
-    &.has-arrow::after {
-      top: auto;
-      bottom: 0;
-      clip-path: polygon(0 0, 100% 0, 50% 100%);
-    }
-  }
-
-  .uml-after {
-    span {
-      top: 6px;
-    }
-
-    &.has-arrow::after {
-      top: 0;
-      clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    }
-  }
 }
 
 @media (max-width: 1024px) {
-  .home-hero,
-  .home-files,
-  .home-mcp {
+  .home-hero {
     grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
   }
 
   .home-steps ol {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .home-steps .crane-figure {
+    max-width: 280px;
   }
 }
 
@@ -817,23 +1187,68 @@ $flap: 276px;
     font-size: 9.8vw;
   }
 
-  .home-steps ol,
-  .home-files dl > div {
+  .home-steps ol {
     grid-template-columns: 1fr;
+    gap: 40px;
   }
 
-  .home-steps ol {
-    gap: 28px;
+  .home-steps li {
+    display: grid;
+    grid-template-columns: 112px 1fr;
+    column-gap: 20px;
+  }
+
+  .home-steps .crane-figure {
+    grid-row: 1 / 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .home-files {
+    > ul > li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    h3,
+    li > p,
+    .home-file {
+      width: 100%;
+    }
+
+    li > p {
+      margin-bottom: 6px;
+    }
+
+    li ul {
+      display: contents;
+    }
+
+    li li button {
+      padding: 9px 20px 9px 12px;
+      font-size: 14px;
+
+      span {
+        display: inline;
+      }
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fold,
   .fold-face,
-  .home-flap-face,
-  .home-reply,
-  .home-sheet-note,
+  .fold-face > *,
+  .home-sheet,
   .uml-line {
     transition: none !important;
+  }
+
+  .home-hint,
+  .home-file,
+  .home-uml-sheet .uml-line,
+  .home-uml-sheet .home-sheet-code {
+    animation: none;
   }
 }

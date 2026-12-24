@@ -69,7 +69,7 @@ export default function toTables(classes, links) {
         name: `${tables[from].name}_${tables[to].name}`,
         columns: [],
       })
-      addKey(between, `${toColumn(first)}_id`, from)
+      addKey(between, `${toTable(first)}_id`, from)
       addKey(between, `${toTable(second)}_id`, to)
       return [
         { from, to: between, ends: ['one', 'many'] },
