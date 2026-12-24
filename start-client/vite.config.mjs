@@ -22,7 +22,7 @@ const mockApi = () => ({
         }
       })
     serve('/metadata/client', './dev/api.mock.json', 'application/json')
-    serve('/starter.zip', './dev/starter.mock.zip', 'application/zip')
+    serve('/projects', './dev/starter.mock.zip', 'application/zip')
   },
 })
 

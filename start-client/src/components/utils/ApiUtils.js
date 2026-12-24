@@ -1,5 +1,4 @@
 import get from 'lodash/get'
-import pickBy from 'lodash/pickBy'
 import querystring from 'querystring'
 import set from 'lodash/set'
 
@@ -268,9 +267,12 @@ export const isValidDependency = function isValidDependency(boot, dependency) {
     : true
 }
 
-export const getProject = function getProject(url, values, config) {
+export const getProject = function getProject(values, config) {
   return new Promise((resolve, reject) => {
-    const details = {
+    const entities = get(values, 'domainClassDescriptions', [])
+    const classNames = entities.map(({ className }) => className)
+    // What has no value is left out here, and gets the defaults of the API.
+    const project = {
       type: get(values, 'project'),
       language: get(values, 'language'),
       bootVersion: get(values, 'boot'),
@@ -282,87 +284,51 @@ export const getProject = function getProject(url, values, config) {
       packageName: get(values, 'meta.packageName'),
       packaging: get(values, 'meta.packaging'),
       javaVersion: get(values, 'meta.java'),
-    }
-    // The API has its own defaults, but only for what is left out.
-    const params = querystring.stringify(
-      pickBy(details, value => value !== undefined)
-    )
-    let paramsDependencies = get(values, 'dependencies', [])
-      .map(dependency => {
-        const dep = config.find(it => it.id === dependency)
-        return isValidDependency(get(values, 'boot'), dep) ? dependency : null
-      })
-      .filter(dep => !!dep)
-      .join(',')
-
-    // add thymeleaf, web, lombok, jpa
-    paramsDependencies = paramsDependencies
-      ? `${paramsDependencies},thymeleaf,web,lombok,jpa`
-      : 'thymeleaf,web,lombok,jpa'
-
-    if (paramsDependencies) {
-      paramsDependencies = `&dependencies=${paramsDependencies}`
-    }
-    // add domain class descriptions, the API refuses blank rows
-    const domainClassDescriptions = get(values, 'domainClassDescriptions', [])
-      .filter(
-        ({ className, fields }) =>
-          className ||
-          fields.some(({ fieldName }) => fieldName && fieldName !== 'id')
-      )
-      .map((domainClass, index) => {
-        const fields = domainClass.fields
-          .filter(({ fieldName }) => fieldName)
-          .map(
-            (field, fieldIndex) =>
-              `domainClassDescriptions%5B${index}%5D.fields%5B${fieldIndex}%5D.fieldName=${
-                field.fieldName
-              }&domainClassDescriptions%5B${index}%5D.fields%5B${fieldIndex}%5D.classType=${
-                field.classType
-              }${
-                field.type
-                  ? `&domainClassDescriptions%5B${index}%5D.fields%5B${fieldIndex}%5D.type=${field.type}`
-                  : ''
-              }`
+      dependencies: [
+        ...get(values, 'dependencies', []).filter(dependency =>
+          isValidDependency(
+            get(values, 'boot'),
+            config.find(it => it.id === dependency)
           )
-          .join('&')
-        if (domainClass.generateRestController === undefined)
-          domainClass.generateRestController = false
-        if (domainClass.generateFrontendController === undefined)
-          domainClass.generateFrontendController = false
-        if (domainClass.useLombok === undefined) domainClass.useLombok = false
-        const generateRestController = `&domainClassDescriptions%5B${index}%5D.generateRestController=${domainClass.generateRestController}`
-        const generateFrontendController = `&domainClassDescriptions%5B${index}%5D.generateFrontendController=${domainClass.generateFrontendController}`
-        const useLombok = `&domainClassDescriptions%5B${index}%5D.useLombok=${domainClass.useLombok}`
-        return `domainClassDescriptions%5B${index}%5D.className=${domainClass.className}&${fields}&${generateRestController}${generateFrontendController}${useLombok}`
-      })
-      .join('&')
+        ),
+        // Every project gets these.
+        'thymeleaf',
+        'web',
+        'lombok',
+        'jpa',
+      ],
+      // The API refuses blank rows.
+      domainClassDescriptions: entities
+        .filter(
+          ({ className, fields }) =>
+            className ||
+            fields.some(({ fieldName }) => fieldName && fieldName !== 'id')
+        )
+        .map(entity => ({
+          ...entity,
+          fields: entity.fields.filter(({ fieldName }) => fieldName),
+        })),
+      // The API refuses unfinished ones.
+      associationDescriptions: get(values, 'associationDescriptions', [])
+        .filter(
+          ({ firstClassName, assotiationType, secondClassName }) =>
+            firstClassName &&
+            secondClassName &&
+            assotiationType &&
+            classNames.includes(firstClassName) &&
+            classNames.includes(secondClassName)
+        )
+        .map(({ firstClassName, assotiationType, secondClassName }) => ({
+          firstClassName,
+          associationType: assotiationType,
+          secondClassName,
+        })),
+    }
 
-    // add associations, the API can't handle unfinished ones
-    const classNames = get(values, 'domainClassDescriptions', []).map(
-      ({ className }) => className
-    )
-    const associationDescriptions = get(values, 'associationDescriptions', [])
-      .filter(
-        ({ firstClassName, assotiationType, secondClassName }) =>
-          firstClassName &&
-          secondClassName &&
-          assotiationType &&
-          classNames.includes(firstClassName) &&
-          classNames.includes(secondClassName)
-      )
-      .map((association, index) => {
-        return `associationDescriptions%5B${index}%5D.firstClassName=${association.firstClassName}&associationDescriptions%5B${index}%5D.assotiationType=${association.assotiationType}&associationDescriptions%5B${index}%5D.secondClassName=${association.secondClassName}`
-      })
-      .join('&')
-
-    // In the body, because addresses over 8 KB are refused. About ten entities
-    // are enough for that.
-    fetch(`${process.env.REACT_APP_API_URL}/starter.zip`, {
+    fetch(`${process.env.REACT_APP_API_URL}/projects`, {
       method: 'POST',
-      body: new URLSearchParams(
-        `${params}${paramsDependencies}&${domainClassDescriptions}&${associationDescriptions}`
-      ),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(project),
     }).then(
       async response => {
         if (response.status === 200) {

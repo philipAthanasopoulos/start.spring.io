@@ -91,16 +91,13 @@ export default function Application() {
       return
     }
     setGenerating(true)
-    const url = `${windowsUtils.origin}/starter.zip`
-    const project = await getProject(
-      url,
-      values,
-      get(dependencies, 'list')
-    ).catch(err => {
-      toast.error(
-        err || `Could not connect to server. Please check your network.`
-      )
-    })
+    const project = await getProject(values, get(dependencies, 'list')).catch(
+      err => {
+        toast.error(
+          err || `Could not connect to server. Please check your network.`
+        )
+      }
+    )
     setGenerating(false)
     if (project) {
       FileSaver.saveAs(project, `${get(values, 'meta.artifact')}.zip`)
@@ -109,18 +106,15 @@ export default function Application() {
   }
 
   const onExplore = async () => {
-    const url = `${windowsUtils.origin}/starter.zip`
     dispatch({ type: 'UPDATE', payload: { explore: true, list: false } })
-    const project = await getProject(
-      url,
-      values,
-      get(dependencies, 'list')
-    ).catch(err => {
-      toast.error(
-        err || `Could not connect to server. Please check your network.`
-      )
-      onEscape()
-    })
+    const project = await getProject(values, get(dependencies, 'list')).catch(
+      err => {
+        toast.error(
+          err || `Could not connect to server. Please check your network.`
+        )
+        onEscape()
+      }
+    )
     setBlob(project)
   }
 

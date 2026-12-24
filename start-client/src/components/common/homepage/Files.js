@@ -6,9 +6,7 @@ import { getProject } from '../../utils/ApiUtils'
 
 const load = async values => {
   const { default: JSZip } = await import('jszip')
-  const { files } = await new JSZip().loadAsync(
-    await getProject('', values, [])
-  )
+  const { files } = await new JSZip().loadAsync(await getProject(values, []))
   return files
 }
 

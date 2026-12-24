@@ -351,12 +351,31 @@ describe('getProject', () => {
   })
 
   // Every project gets these dependencies on top.
-  const added = 'thymeleaf,web,lombok,jpa'
-  const expectSent = query => {
-    const [url, { method, body }] = fetch.mock.calls[0]
-    expect(url).toEqual('http://demo/starter.zip')
+  const added = ['thymeleaf', 'web', 'lombok', 'jpa']
+  const getSent = () => JSON.parse(fetch.mock.calls[0][1].body)
+  const expectSent = project => {
+    const [url, { method, headers }] = fetch.mock.calls[0]
+    expect(url).toEqual('http://demo/projects')
     expect(method).toEqual('POST')
-    expect(decodeURIComponent(body.toString())).toEqual(query)
+    expect(headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(getSent()).toEqual({
+      domainClassDescriptions: [],
+      associationDescriptions: [],
+      ...project,
+    })
+  }
+  const details = {
+    type: 'foo1',
+    language: 'foo2',
+    bootVersion: 'foo3',
+    baseDir: 'foo7',
+    groupId: 'foo6',
+    artifactId: 'foo7',
+    name: 'foo8',
+    description: 'foo9',
+    packageName: 'foo10',
+    packaging: 'foo4',
+    javaVersion: 'foo5',
   }
 
   it('should call the right service with the right parameters', () => {
@@ -375,14 +394,9 @@ describe('getProject', () => {
       },
       dependencies: ['foo11', 'foo12'],
     }
-    getProject('http://demo/starter.zip', values, [
-      { id: 'foo11' },
-      { id: 'foo12' },
-    ])
+    getProject(values, [{ id: 'foo11' }, { id: 'foo12' }])
     expect(fetch.mock.calls.length).toEqual(1)
-    expectSent(
-      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11,foo12,${added}`
-    )
+    expectSent({ ...details, dependencies: ['foo11', 'foo12', ...added] })
   })
 
   it('should call the right service with the right parameters (clean invalid dependencies)', () => {
@@ -401,23 +415,24 @@ describe('getProject', () => {
       },
       dependencies: ['foo11', 'foo12'],
     }
-    getProject('http://demo/starter.zip', values, [{ id: 'foo11' }])
+    getProject(values, [{ id: 'foo11' }])
     expect(fetch.mock.calls.length).toEqual(1)
-    expectSent(
-      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=foo11,${added}`
-    )
+    expectSent({ ...details, dependencies: ['foo11', ...added] })
   })
 
   it('should leave out what has no value, for the defaults of the API', () => {
     getProject(
-      '',
       { project: 'foo1', meta: { artifact: 'foo7', description: '' } },
       []
     )
     expect(fetch.mock.calls.length).toEqual(1)
-    expectSent(
-      `type=foo1&baseDir=foo7&artifactId=foo7&description=&dependencies=${added}`
-    )
+    expectSent({
+      type: 'foo1',
+      baseDir: 'foo7',
+      artifactId: 'foo7',
+      description: '',
+      dependencies: added,
+    })
   })
 
   it('should call the right service with the right parameters (no dependency)', () => {
@@ -435,11 +450,9 @@ describe('getProject', () => {
         packageName: 'foo10',
       },
     }
-    getProject('http://demo/starter.zip', values, [])
+    getProject(values, [])
     expect(fetch.mock.calls.length).toEqual(1)
-    expectSent(
-      `type=foo1&language=foo2&bootVersion=foo3&baseDir=foo7&groupId=foo6&artifactId=foo7&name=foo8&description=foo9&packageName=foo10&packaging=foo4&javaVersion=foo5&dependencies=${added}`
-    )
+    expectSent({ ...details, dependencies: [...added] })
   })
 
   it('should leave out unfinished relationships', () => {
@@ -460,14 +473,13 @@ describe('getProject', () => {
         link('Author', 'ONE_TO_MANY', 'Book'),
       ],
     }
-    getProject('http://demo/starter.zip', values, [])
-    const sent = [...fetch.mock.calls[0][1].body].filter(([key]) =>
-      key.startsWith('associationDescriptions')
-    )
-    expect(sent).toEqual([
-      ['associationDescriptions[0].firstClassName', 'Author'],
-      ['associationDescriptions[0].assotiationType', 'ONE_TO_MANY'],
-      ['associationDescriptions[0].secondClassName', 'Book'],
+    getProject(values, [])
+    expect(getSent().associationDescriptions).toEqual([
+      {
+        firstClassName: 'Author',
+        associationType: 'ONE_TO_MANY',
+        secondClassName: 'Book',
+      },
     ])
   })
 
@@ -481,17 +493,11 @@ describe('getProject', () => {
         { className: '', fields: [id, { ...blank, fieldName: 'title' }] },
       ],
     }
-    getProject('http://demo/starter.zip', values, [])
-    const sent = [...fetch.mock.calls[0][1].body].filter(([key]) =>
-      /className|fieldName/.test(key)
-    )
-    expect(sent).toEqual([
-      ['domainClassDescriptions[0].className', 'Book'],
-      ['domainClassDescriptions[0].fields[0].fieldName', 'id'],
+    getProject(values, [])
+    expect(getSent().domainClassDescriptions).toEqual([
+      { className: 'Book', fields: [id] },
       // Not blank, so the API says that its name is missing.
-      ['domainClassDescriptions[1].className', ''],
-      ['domainClassDescriptions[1].fields[0].fieldName', 'id'],
-      ['domainClassDescriptions[1].fields[1].fieldName', 'title'],
+      { className: '', fields: [id, { ...blank, fieldName: 'title' }] },
     ])
   })
 })
