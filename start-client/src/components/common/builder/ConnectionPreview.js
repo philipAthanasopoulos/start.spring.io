@@ -4,6 +4,7 @@ import { CopyToClipboard } from 'react-copy-to-clipboard'
 
 import MarkedCode from '../layout/MarkedCode'
 import { getBuildFile } from './ProjectPreview'
+import { removeAccents } from '../../utils/ProjectNames'
 
 const writeMaven = (library, scope) => {
   const [group, artifact] = library.split(':')
@@ -30,10 +31,12 @@ const writeSettings = (url = '', username = '', password = '') =>
     `JDBC_DATABASE_PASSWORD=${password}`,
   ].join('\n')
 
-export const writeConnection = (database, name) =>
+export const writeConnection = (database, name, version) =>
   writeSettings(
-    database.url(`«${name}»`),
-    ...(database.isFile ? [] : ['«username»', '«password»'])
+    database.url(`«${name}»`, version),
+    ...(database.isFile
+      ? []
+      : [`«${database.username || 'username'}»`, '«password»'])
   )
 
 export function CopyButton({ text }) {
@@ -59,6 +62,7 @@ CopyButton.propTypes = { text: PropTypes.string.isRequired }
 // A folded sheet with what the chosen database needs, and what it adds.
 export default function ConnectionPreview({
   database,
+  version,
   other,
   project,
   artifact,
@@ -90,15 +94,16 @@ export default function ConnectionPreview({
       </aside>
     )
   }
-  const name = (artifact || '').replace(/\W+/g, '_') || 'demo'
+  const name = removeAccents(artifact || '').replace(/\W+/g, '_') || 'demo'
+  const title = `${database.text} ${version}`.trim()
   const settings = [
-    writeConnection(database, name),
+    writeConnection(database, name, version),
     ...(hasRedis ? ['REDIS_URL=redis://«localhost:6379»'] : []),
   ].join('\n')
   return (
     <aside className='project-preview is-needed' aria-live='polite'>
       <section>
-        <h3>Connect to {database.text}</h3>
+        <h3>Connect to {title}</h3>
         <p>
           {database.isFile
             ? `Set these environment variables before you start the project. It creates the file itself${
@@ -109,6 +114,19 @@ export default function ConnectionPreview({
         <MarkedCode>{settings}</MarkedCode>
         <CopyButton text={settings.replace(/[«»]/g, '')} />
       </section>
+      {version && (
+        <section>
+          <h3>compose.yaml</h3>
+          <p>
+            Runs {title} on your own computer, with the username and password
+            above. You only need Docker
+            {database.key === 'sqlserver' &&
+              ', and HELP.md has the command that creates the database'}
+            .
+          </p>
+          <MarkedCode>docker compose up -d</MarkedCode>
+        </section>
+      )}
       {/* The key makes the sheet of another database unfold in its place. */}
       <section key={database.key}>
         <h3>{getBuildFile(project)}</h3>
@@ -141,6 +159,7 @@ terraform -chdir=«terraform» apply`}
 
 ConnectionPreview.defaultProps = {
   database: null,
+  version: '',
   other: '',
   project: '',
   artifact: '',
@@ -156,7 +175,9 @@ ConnectionPreview.propTypes = {
     drivers: PropTypes.arrayOf(PropTypes.string),
     url: PropTypes.func,
     isFile: PropTypes.bool,
+    username: PropTypes.string,
   }),
+  version: PropTypes.string,
   other: PropTypes.string,
   project: PropTypes.string,
   artifact: PropTypes.string,

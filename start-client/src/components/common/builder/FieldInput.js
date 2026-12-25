@@ -11,7 +11,7 @@ function FieldInput({
   placeholder,
 }) {
   return (
-    <div className='control control-inline'>
+    <div className='field'>
       <label htmlFor={id}>{text}</label>
       <input
         type='text'

@@ -1,4 +1,3 @@
-import PropTypes from 'prop-types'
 import React, { useContext } from 'react'
 import get from 'lodash/get'
 import { FaAws } from 'react-icons/fa6'
@@ -9,14 +8,18 @@ import { VscAzure } from 'react-icons/vsc'
 import BoxOptions from '../form/BoxOptions'
 import Toggle from '../form/Toggle'
 import ConnectionPreview from './ConnectionPreview'
+import FieldSelect from './FieldSelect'
 import databases, {
   caches,
   getCache,
   getCloud,
+  getDatabase,
+  getDatabaseVersion,
   getLocking,
   hasCloudDatabase,
   otherDrivers,
 } from './databases'
+import Row from './Row'
 import writeClasses from './writeClasses'
 import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
@@ -59,37 +62,12 @@ const getCloudNote = (cloud, hasDatabase) => {
     : 'Choose one to get Terraform files, which set up the project and its database there.'
 }
 
-// A setting, or a group of them, beside its name
-function Row({ id, text, note, isGroup, children }) {
-  const Name = isGroup ? 'h3' : 'span'
-  return (
-    <div className={`control-inline ${isGroup ? 'infrastructure-group' : ''}`}>
-      <Name id={id} className='field-label'>
-        {text}
-      </Name>
-      <div className='infrastructure-options'>
-        {children}
-        {note && <p className='page-note'>{note}</p>}
-      </div>
-    </div>
-  )
-}
-
-Row.defaultProps = { note: '', isGroup: false }
-
-Row.propTypes = {
-  id: PropTypes.string.isRequired,
-  text: PropTypes.string.isRequired,
-  note: PropTypes.string,
-  isGroup: PropTypes.bool,
-  children: PropTypes.node.isRequired,
-}
-
 function InfrastructureForm() {
   const { values, dispatch } = useContext(InitializrContext)
   // Drivers can also be added and removed on the Project tab.
   const dependencies = get(values, 'dependencies', [])
-  const selected = databases.find(({ key }) => dependencies.includes(key))
+  const selected = getDatabase(values)
+  const version = getDatabaseVersion(values)
   const others = dependencies.filter(id => otherDrivers[id])
   const otherNames = others.map(id => otherDrivers[id]).join(' and ')
 
@@ -129,6 +107,19 @@ function InfrastructureForm() {
               selected={get(selected, 'key', others.length ? null : none.key)}
               onChange={choose}
             />
+            {version && (
+              <div className='box-options'>
+                <FieldSelect
+                  id='database-version'
+                  text={`${selected.text} version`}
+                  value={version}
+                  options={selected.versions.map(key => ({ key, text: key }))}
+                  Icon={selected.Icon}
+                  color={selected.color}
+                  onChange={key => update({ databaseVersion: key })}
+                />
+              </div>
+            )}
           </Row>
           {(selected || others.length > 0) && (
             <Row id='data-access' text='Data access' isGroup>
@@ -196,6 +187,7 @@ function InfrastructureForm() {
         </div>
         <ConnectionPreview
           database={selected}
+          version={version}
           other={otherNames}
           project={get(values, 'project')}
           artifact={get(values, 'meta.artifact')}

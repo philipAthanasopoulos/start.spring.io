@@ -10,25 +10,22 @@ function Dependency({ refButton }) {
   const { dispatch, list } = useContext(AppContext)
   const windowsUtils = useWindowsUtils()
   return (
-    <div className='control control-inline'>
-      <span className='field-label'>Dependencies</span>
-      <div className='dependencies'>
-        <List />
-        <Button
-          id='explore-dependencies'
-          onClick={event => {
-            event.preventDefault()
-            dispatch({
-              type: 'UPDATE',
-              payload: { list: !list },
-            })
-          }}
-          hotkey={`${windowsUtils.symb} + b`}
-          refButton={refButton}
-        >
-          Add dependencies
-        </Button>
-      </div>
+    <div className='dependencies'>
+      <List />
+      <Button
+        id='explore-dependencies'
+        onClick={event => {
+          event.preventDefault()
+          dispatch({
+            type: 'UPDATE',
+            payload: { list: !list },
+          })
+        }}
+        hotkey={`${windowsUtils.symb} + b`}
+        refButton={refButton}
+      >
+        Add dependencies
+      </Button>
     </div>
   )
 }

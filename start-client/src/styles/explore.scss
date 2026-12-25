@@ -169,10 +169,6 @@ html:has(.explorer[open]) {
   }
 }
 
-body.dark .tree-item mark {
-  background: rgba($dark-primary, 0.25);
-}
-
 // Lines where the files will be
 .tree-loading {
   flex: 1;

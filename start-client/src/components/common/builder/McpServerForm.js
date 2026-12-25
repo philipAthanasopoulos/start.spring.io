@@ -8,7 +8,6 @@ import MarkedCode from '../layout/MarkedCode'
 import { AppContext } from '../../reducer/App'
 import { CopyButton } from './ConnectionPreview'
 import { InitializrContext } from '../../reducer/Initializr'
-import { Radio } from '../form'
 import { hasController, listNames } from './controllers'
 import { getNamedFields, getOperations, hasTools, mcpServer } from './mcpTools'
 
@@ -174,18 +173,20 @@ function McpServerForm() {
         <>
           {usable.length > 1 && (
             <div className='control control-inline mcp-entities'>
-              <span className='field-label' id='mcp-entity'>
+              <span id='mcp-entity' className='field-label'>
                 Entity
               </span>
-              <Radio
-                labelledBy='mcp-entity'
-                options={usable.map(({ entity, index }) => ({
-                  key: `${index}`,
-                  text: entity.className,
-                }))}
-                selected={`${shown.index}`}
-                onChange={key => setPicked(+key)}
-              />
+              <select
+                aria-labelledby='mcp-entity'
+                value={shown.index}
+                onChange={event => setPicked(+event.target.value)}
+              >
+                {usable.map(({ entity, index }) => (
+                  <option key={index} value={index}>
+                    {entity.className}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
           {notes}

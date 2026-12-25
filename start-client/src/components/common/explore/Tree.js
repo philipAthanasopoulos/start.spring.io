@@ -70,7 +70,11 @@ export default function Tree({ items, selected, pattern, onSelect }) {
           onClick={() => toggle(path)}
         >
           <LuChevronRight className='tree-arrow' />
-          {isOpen(path) ? <LuFolderOpen /> : <LuFolder />}
+          {isOpen(path) ? (
+            <LuFolderOpen className='folder-icon' />
+          ) : (
+            <LuFolder className='folder-icon' />
+          )}
           <Name pattern={pattern}>{filename}</Name>
         </button>
         {isOpen(path) && <ul>{item.children.map(renderItem)}</ul>}

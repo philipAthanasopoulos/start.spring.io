@@ -3,7 +3,12 @@ import querystring from 'querystring'
 import set from 'lodash/set'
 
 import Extend from '../../Extend.json'
-import { getCloud, getLocking, hasSql } from '../common/builder/databases'
+import {
+  getCloud,
+  getDatabaseVersion,
+  getLocking,
+  hasSql,
+} from '../common/builder/databases'
 import { isInRange, parseReleases, parseVersion } from './Version'
 
 const PROPERTIES_MAPPING_URL = {
@@ -305,6 +310,7 @@ export const getProject = function getProject(values, config) {
         !!get(values, 'transactional'),
       locking: getLocking(values),
       cloud: getCloud(values),
+      databaseVersion: getDatabaseVersion(values),
       architecture: get(values, 'architecture'),
       packageStructure: get(values, 'packageStructure'),
       // The API refuses blank rows.

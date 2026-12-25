@@ -6,7 +6,8 @@ const isIdentifier = text =>
     text
   )
 
-const removeAccents = text => text.normalize('NFD').replace(/\p{M}/gu, '')
+export const removeAccents = text =>
+  text.normalize('NFD').replace(/\p{M}/gu, '')
 
 const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1)
 

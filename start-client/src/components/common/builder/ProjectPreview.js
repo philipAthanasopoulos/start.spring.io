@@ -1,9 +1,10 @@
 import PropTypes from 'prop-types'
 import React from 'react'
 
+import FolderTree from '../layout/FolderTree'
 import MarkedCode from '../layout/MarkedCode'
 import { hasController, hasGraphQl } from './controllers'
-import { getCloud } from './databases'
+import { getCloud, getDatabaseVersion } from './databases'
 import { hasTools, mcpServer } from './mcpTools'
 import { getApplicationName, getPackageName } from '../../utils/ProjectNames'
 
@@ -98,22 +99,35 @@ export const getFolders = ({
   ].filter(Boolean)
 }
 
-const writeFolders = (values, defaultPackage, buildFile) => {
+// Only the names that were typed are marked. The rest follows from the choices.
+const getProjectFolders = (values, defaultPackage, buildFile) => {
   const { meta } = values
   const folder = getPackageName(meta.packageName, defaultPackage)
-  return `src/main/java
-  ${mark(folder.replace(/\./g, '/'))}
-${getFolders(values)
-  .map(name => `    ${name.startsWith('...') ? name : mark(name)}\n`)
-  .join('')}    ${mark(getApplicationName(meta.name))}.java
-${
-  meta.packaging === 'war' ? `    ${mark('ServletInitializer')}.java\n` : ''
-}src/main/resources
-  application.properties
-src/test/java
-${hasGraphQl(values) ? `${mark('apollo-client')}\n` : ''}${''}${
-    getCloud(values) === 'NONE' ? '' : `${mark('terraform')}\n`
-  }${''}${mark(buildFile)}`
+  const isByEntity = values.packageStructure === 'BY_ENTITY'
+  return [
+    {
+      name: 'src/main/java',
+      items: [
+        {
+          name: mark(folder.replace(/\./g, '/')),
+          items: [
+            ...getFolders(values).map(name => {
+              if (name.startsWith('...')) return name
+              return { name: isByEntity ? mark(name) : name }
+            }),
+            `${mark(getApplicationName(meta.name))}.java`,
+            meta.packaging === 'war' && 'ServletInitializer.java',
+          ].filter(Boolean),
+        },
+      ],
+    },
+    { name: 'src/main/resources', items: ['application.properties'] },
+    { name: 'src/test/java' },
+    hasGraphQl(values) && { name: 'apollo-client' },
+    getCloud(values) !== 'NONE' && { name: 'terraform' },
+    buildFile,
+    getDatabaseVersion(values) && 'compose.yaml',
+  ].filter(Boolean)
 }
 
 export default function ProjectPreview({ values, defaultPackage }) {
@@ -123,9 +137,9 @@ export default function ProjectPreview({ values, defaultPackage }) {
     <aside className='project-preview' aria-label='Preview of your project'>
       <section>
         <h3>{values.meta.artifact || 'project'}.zip</h3>
-        <MarkedCode>
-          {writeFolders(values, defaultPackage, buildFile)}
-        </MarkedCode>
+        <FolderTree
+          items={getProjectFolders(values, defaultPackage, buildFile)}
+        />
       </section>
       {/* The key makes another build file unfold in its place. */}
       <section key={buildFile}>

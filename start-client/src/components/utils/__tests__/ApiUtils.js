@@ -489,6 +489,20 @@ describe('getProject', () => {
     expect(getSent()).toMatchObject(chosen)
   })
 
+  it('should send a version that the database has', () => {
+    const getVersion = values => {
+      fetch.resetMocks()
+      fetch.mockResponseOnce(JSON.stringify({}))
+      getProject(values, [])
+      return getSent().databaseVersion
+    }
+    const values = { databaseVersion: '16' }
+    expect(getVersion({ ...values, dependencies: ['postgresql'] })).toBe('16')
+    expect(getVersion({ ...values, dependencies: ['mysql'] })).toBe('9.7')
+    expect(getVersion({ ...values, dependencies: ['sqlite'] })).toBeUndefined()
+    expect(getVersion({ ...values, dependencies: [] })).toBeUndefined()
+  })
+
   it('should only send a cloud with a database that it can set up', () => {
     getProject({ dependencies: ['mysql'], cloud: 'AWS' }, [])
     expect(getSent().cloud).toBe('AWS')

@@ -36,7 +36,7 @@ function ShareDialog({ shareUrl, onClose }) {
       <p id='share-text'>
         Whoever opens this link starts with your project settings and
         dependencies. Your entities stay here, and so do the choices for layers,
-        locking and cloud.
+        database version, locking and cloud.
       </p>
       <div className='share-link'>
         <input

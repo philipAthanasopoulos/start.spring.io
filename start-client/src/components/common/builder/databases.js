@@ -3,8 +3,9 @@ import { GrMysql, GrOracle } from 'react-icons/gr'
 import { LuCoffee } from 'react-icons/lu'
 import { SiMariadb, SiPostgresql, SiRedis, SiSqlite } from 'react-icons/si'
 
-// The keys are the ids of the drivers on the server. `url` is where one that
-// runs on your own computer is found by default.
+// The keys are the ids of the drivers on the server, and the versions are the
+// ones of its Database.java. `url` is where one that runs on your own computer
+// is found by default.
 const databases = [
   {
     key: 'postgresql',
@@ -12,6 +13,7 @@ const databases = [
     Icon: SiPostgresql,
     color: '#008bb9',
     drivers: ['org.postgresql:postgresql'],
+    versions: ['18', '17', '16', '15'],
     url: name => `jdbc:postgresql://localhost:5432/${name}`,
   },
   {
@@ -20,6 +22,7 @@ const databases = [
     Icon: GrMysql,
     color: '#00758F',
     drivers: ['com.mysql:mysql-connector-j'],
+    versions: ['9.7', '8.4'],
     url: name => `jdbc:mysql://localhost:3306/${name}`,
   },
   {
@@ -28,6 +31,7 @@ const databases = [
     Icon: SiMariadb,
     color: '#C0765A',
     drivers: ['org.mariadb.jdbc:mariadb-java-client'],
+    versions: ['12.3', '11.8', '11.4', '10.11'],
     url: name => `jdbc:mariadb://localhost:3306/${name}`,
   },
   {
@@ -36,8 +40,12 @@ const databases = [
     Icon: GrOracle,
     color: '#f80000',
     drivers: ['com.oracle.database.jdbc:ojdbc11'],
+    versions: ['23', '21'],
     // The name that Oracle's free edition gives its first database
-    url: () => 'jdbc:oracle:thin:@localhost:1521/«FREEPDB1»',
+    url: (_, version) =>
+      `jdbc:oracle:thin:@localhost:1521/«${
+        version === '21' ? 'XEPDB1' : 'FREEPDB1'
+      }»`,
   },
   {
     key: 'sqlserver',
@@ -45,6 +53,8 @@ const databases = [
     Icon: BiLogoMicrosoft,
     color: '#00a1f1',
     drivers: ['com.microsoft.sqlserver:mssql-jdbc'],
+    versions: ['2025', '2022', '2019', '2017'],
+    username: 'sa',
     url: name =>
       `jdbc:sqlserver://localhost:1433;databaseName=${name};trustServerCertificate=true`,
   },
@@ -114,5 +124,17 @@ export const hasCloudDatabase = ({ dependencies = [] }) =>
 
 export const getCloud = values =>
   (hasCloudDatabase(values) && values.cloud) || 'NONE'
+
+export const getDatabase = ({ dependencies = [] }) =>
+  databases.find(({ key }) => dependencies.includes(key))
+
+// The choice is kept while there is another database, but not used. SQLite has
+// no versions to choose from, because its driver brings the database along.
+export const getDatabaseVersion = values => {
+  const { versions = [] } = getDatabase(values) || {}
+  return versions.includes(values.databaseVersion)
+    ? values.databaseVersion
+    : versions[0]
+}
 
 export default databases

@@ -35,6 +35,7 @@ describe('What is saved in the browser', () => {
       transactional: true,
       locking: 'OPTIMISTIC',
       cloud: 'AWS',
+      databaseVersion: '17',
       architecture: 'MVC',
       packageStructure: 'BY_ENTITY',
     }
