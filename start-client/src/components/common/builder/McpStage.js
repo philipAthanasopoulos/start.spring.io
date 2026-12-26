@@ -1,32 +1,13 @@
 import PropTypes from 'prop-types'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  SiClaude,
-  SiGithubcopilot,
-  SiGooglegemini,
-  SiPerplexity,
-} from 'react-icons/si'
+import { SiClaude } from 'react-icons/si'
 
-import MarkedCode from '../layout/MarkedCode'
+import McpChat from './McpChat'
 import getTools, { getNamedFields } from './mcpTools'
 import { isStill } from '../../utils/Rows'
 
-// Every entity has its own chat, with another one.
-const assistants = [
-  ['Claude', SiClaude],
-  ['Copilot', SiGithubcopilot],
-  ['Gemini', SiGooglegemini],
-  ['Perplexity', SiPerplexity],
-]
-
 const shownFields = 4
-const shownColumns = 3
 const flight = { duration: 800, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' }
-
-const writeCall = ({ name, values }) =>
-  values.length
-    ? `«${name}»\n${values.map(pair => `  ${pair.join(': ')}`).join('\n')}`
-    : `«${name}»`
 
 const isStacked = (chat, card) =>
   chat.offsetLeft < card.offsetLeft + card.offsetWidth
@@ -48,90 +29,28 @@ const getRoute = (chat, card, tool) => {
   return `M${from} C${middle},${from[1]} ${middle},${to[1]} ${to}`
 }
 
-// One request and its answer. `step` is how far it got: asked, arrived at the
-// tool, answered.
-function Exchange({ tool, step }) {
-  return (
-    <>
-      <p className='mcp-message is-mine'>{tool.ask}</p>
-      {step > 0 && (
-        <div className='mcp-call'>
-          <span>Used a tool in your project</span>
-          <MarkedCode>{writeCall(tool)}</MarkedCode>
-        </div>
-      )}
-      {step < 2 ? (
-        <div className='mcp-message is-typing' role='img' aria-label='Typing'>
-          <span />
-          <span />
-          <span />
-        </div>
-      ) : (
-        <div className='mcp-message'>
-          <p>{tool.reply}</p>
-          {tool.rows.length > 0 && (
-            <table>
-              <thead>
-                <tr>
-                  {tool.rows[0].slice(0, shownColumns).map(([name]) => (
-                    <th key={name}>{name}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {tool.rows.map(row => (
-                  <tr key={row[0][1]}>
-                    {row.slice(0, shownColumns).map(([name, value]) => (
-                      <td key={name}>{value}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-              <caption>Example data</caption>
-            </table>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
-
-Exchange.propTypes = {
-  tool: PropTypes.shape({
-    ask: PropTypes.string,
-    reply: PropTypes.string,
-    rows: PropTypes.arrayOf(
-      PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.string))
-    ),
-  }).isRequired,
-  step: PropTypes.number.isRequired,
-}
-
 // A class with its tools, and a chat with an assistant that uses them. For
 // another class, give it another key.
-export default function McpStage({ entity, chatNumber, first, onAsk }) {
+export default function McpStage({ entity }) {
   // The tools that were asked for in this chat. Only the last one can still
   // be under way.
-  const [asked, setAsked] = useState([first])
+  const [asked, setAsked] = useState([0])
   const [step, setStep] = useState(0)
   const [route, setRoute] = useState('')
   const [seen, setSeen] = useState(false)
   const stage = useRef(null)
   const chat = useRef(null)
-  const messages = useRef(null)
   const card = useRef(null)
   const badge = useRef(null)
 
   const tools = getTools(entity)
   const fields = getNamedFields(entity)
-  const [assistant, Icon] = assistants[chatNumber % assistants.length]
   const current = asked[asked.length - 1]
 
   const ask = tool => {
     setAsked([...asked, tool])
     setStep(0)
     setSeen(true)
-    onAsk(tool)
   }
 
   // The first question waits until the chat is well in view.
@@ -194,14 +113,6 @@ export default function McpStage({ entity, chatNumber, first, onAsk }) {
     }
   }, [asked, seen])
 
-  // Keeps the last message in view, like a chat does.
-  useEffect(() => {
-    messages.current.scrollTo({
-      top: messages.current.scrollHeight,
-      behavior: isStill() ? 'auto' : 'smooth',
-    })
-  }, [asked, step])
-
   // On a small screen the chat is below the tools.
   useEffect(() => {
     if (asked.length > 1 && isStacked(chat.current, card.current)) {
@@ -255,28 +166,7 @@ export default function McpStage({ entity, chatNumber, first, onAsk }) {
         />
       </svg>
 
-      <section className='mcp-chat' ref={chat}>
-        <h3>
-          <Icon size={20} aria-hidden='true' />
-          {assistant}
-        </h3>
-        <div
-          className='mcp-messages'
-          ref={messages}
-          role='log'
-          aria-label={`Example chat with ${assistant}`}
-        >
-          {asked.map((index, i) => (
-            <Exchange
-              // Messages are only added at the end.
-              // eslint-disable-next-line react/no-array-index-key
-              key={i}
-              tool={tools[index]}
-              step={i === asked.length - 1 ? step : 2}
-            />
-          ))}
-        </div>
-      </section>
+      <McpChat ref={chat} tools={tools} asked={asked} step={step} />
 
       <span
         className='mcp-badge'
@@ -284,16 +174,10 @@ export default function McpStage({ entity, chatNumber, first, onAsk }) {
         aria-hidden='true'
         style={{ offsetPath: route ? `path('${route}')` : undefined }}
       >
-        <Icon size={20} />
+        <SiClaude size={20} />
       </span>
     </div>
   )
-}
-
-McpStage.defaultProps = {
-  chatNumber: 0,
-  first: 0,
-  onAsk: () => {},
 }
 
 McpStage.propTypes = {
@@ -301,9 +185,4 @@ McpStage.propTypes = {
     className: PropTypes.string,
     fields: PropTypes.arrayOf(PropTypes.shape({ fieldName: PropTypes.string })),
   }).isRequired,
-  // Each number has its own assistant.
-  chatNumber: PropTypes.number,
-  // The tool that is asked for first.
-  first: PropTypes.number,
-  onAsk: PropTypes.func,
 }

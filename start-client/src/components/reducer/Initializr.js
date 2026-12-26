@@ -7,7 +7,7 @@ import React, { useReducer } from 'react'
 
 import { controllers, isForAll, isMixed } from '../common/builder/controllers'
 import { caches, getCache } from '../common/builder/databases'
-import { mcpServer } from '../common/builder/mcpTools'
+import { isToolsMixed, mcpServer } from '../common/builder/mcpTools'
 import { getShareUrl, parseParams } from '../utils/ApiUtils'
 import { findKey } from '../utils/PrimaryKey'
 
@@ -335,6 +335,9 @@ export function reducer(state, action) {
         ...Object.fromEntries(
           controllers.map(({ key }) => [key, isForAll(entities, key)])
         ),
+        mcpOperations: isToolsMixed(entities)
+          ? undefined
+          : get(entities, '0.mcpOperations'),
         useLombok: values.useLombok,
       }
       values.domainClassDescriptions = [...entities, newDomainClass]

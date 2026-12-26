@@ -1,3 +1,5 @@
+import { LuFileText, LuList, LuPencil, LuPlus, LuTrash2 } from 'react-icons/lu'
+
 import plural from '../UmlGraph/plural'
 import { separate } from '../UmlGraph/tables'
 import { findKey, isGenerated } from '../../utils/PrimaryKey'
@@ -62,11 +64,11 @@ export const getNamedFields = ({ fields }) =>
 
 // What an assistant can do with an entity. The keys are those of the API.
 export const operations = [
-  { key: 'GET_ALL', text: 'Get all' },
-  { key: 'GET_BY_ID', text: 'Get one' },
-  { key: 'CREATE', text: 'Create' },
-  { key: 'UPDATE', text: 'Update' },
-  { key: 'DELETE', text: 'Delete' },
+  { key: 'GET_ALL', text: 'Get all', Icon: LuList },
+  { key: 'GET_BY_ID', text: 'Get one', Icon: LuFileText },
+  { key: 'CREATE', text: 'Create', Icon: LuPlus },
+  { key: 'UPDATE', text: 'Update', Icon: LuPencil },
+  { key: 'DELETE', text: 'Delete', Icon: LuTrash2 },
 ]
 
 // The ones that are chosen for an entity, which are all of them at first.
@@ -74,6 +76,24 @@ export const getOperations = ({ mcpOperations }) =>
   operations
     .map(({ key }) => key)
     .filter(key => !mcpOperations || mcpOperations.includes(key))
+
+// Whether the entities have different ones.
+export const isToolsMixed = entities =>
+  new Set(entities.map(entity => `${getOperations(entity)}`)).size > 1
+
+// Those of an entity, in a few words
+export const describeTools = entity => {
+  const chosen = getOperations(entity)
+  const list = isOn =>
+    operations
+      .filter(({ key }) => chosen.includes(key) === isOn)
+      .map(({ text }) => text)
+      .join(', ')
+  if (chosen.length === operations.length) return 'All tools'
+  if (chosen.length === operations.length - 1) return `All but ${list(false)}`
+  if (`${chosen}` === 'GET_ALL,GET_BY_ID') return 'Read only'
+  return list(true) || 'No tools'
+}
 
 // Like the API, which gives tools to an entity that has a controller.
 export const hasTools = entity =>

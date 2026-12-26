@@ -970,8 +970,7 @@ body.dark .explorer {
 }
 
 @media (min-width: $wide) {
-  .form:has(.project-preview),
-  .form:has(.mcp-stage) {
+  .form:has(.project-preview) {
     max-width: calc(1240px + 2 * var(--gutter)) !important;
   }
 
@@ -1901,134 +1900,122 @@ body.dark .field-select svg {
   margin-top: 28px;
 }
 
-// MCP. A chat with an assistant, which goes to a tool of the class and returns
-// with the answer. Paper on a dark table, as on the landing page.
+// MCP. The tools of every entity, and a chat with an assistant that uses them.
+// The landing page shows them as a class on a dark table.
 
-// The switch for the whole tab is a box, like the choices on the other tabs.
 .mcp-include {
+  display: flex;
   flex-shrink: 0;
-  box-sizing: border-box;
-  padding: 0 16px;
-  border: 1px solid var(--edge);
-  border-radius: $radius;
+  align-items: center;
+  gap: 12px;
   font-weight: 500;
-
-  &:hover {
-    background: var(--tint);
-  }
-
-  &:has(:checked) {
-    border-color: var(--focus);
-    box-shadow: inset 0 0 0 1px var(--focus);
-    background: var(--tint);
-  }
+  cursor: pointer;
 }
 
-.mcp-intro {
-  margin-bottom: 28px;
-  text-wrap: balance;
-}
-
-.mcp-notes {
+.mcp-choices {
   display: grid;
+  gap: 24px;
+}
+
+// The same tools for all entities, or a list of entities in which one is open
+.mcp-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  .page-note {
+    margin-top: 4px;
+  }
+
+  // Without the server there is nothing to choose. The dashes of a single box
+  // would say that it comes later.
+  &:disabled {
+    opacity: 0.5;
+
+    .radio .radio-content {
+      border-style: solid;
+    }
+  }
+}
+
+.mcp-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
   gap: 8px;
 
-  .mcp-picker + &,
-  .mcp-entities + & {
-    margin-top: 16px;
+  .radio-content {
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  // Several can be on, so the ones that are off step back.
+  input:not(:checked) + .radio-content {
+    color: var(--muted);
+    font-weight: 400;
   }
 }
 
-// A row per entity, with a box for everything that an assistant can do with it
-.mcp-picker {
-  width: 100%;
-  border-collapse: collapse;
+.mcp-entities {
+  margin: 20px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
 
-  caption {
-    padding-bottom: 12px;
-    color: var(--ink);
-    font-size: 17px;
-    font-weight: 600;
-    text-align: left;
-
-    span {
-      display: block;
-      margin-top: 4px;
-      color: var(--muted);
-      font-size: 15px;
-      font-weight: 400;
-    }
-  }
-
-  th,
-  td {
-    padding: 0;
+  li {
     border-bottom: 1px solid var(--line);
-    text-align: center;
   }
 
-  thead th {
-    width: 13%;
-    padding: 8px 0;
+  .mcp-boxes {
+    padding: 4px 0 16px;
+  }
+}
+
+.mcp-entity {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 13px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 500 15px/1.4 $spring-font-family;
+  text-align: left;
+  overflow-wrap: anywhere;
+  @include focus-ring;
+
+  small,
+  .text-link {
+    flex-shrink: 0;
+    max-width: 60%;
     color: var(--muted);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 400;
+    text-align: right;
   }
+}
 
-  th:first-child {
-    width: auto;
-    text-align: left;
-  }
+button.mcp-entity:enabled {
+  cursor: pointer;
 
-  tbody th > div {
-    display: flex;
-    align-items: center;
-    min-height: $control + 4px;
-  }
-
-  th .checkbox-label {
-    padding-right: 6px;
-  }
-
-  td .checkbox-label {
-    justify-content: center;
-    width: 100%;
-  }
-
-  // The name of an entity, which shows it in the example
-  button {
-    min-height: 34px;
-    margin: 0;
-    padding: 4px 10px;
-    border: 1px solid transparent;
-    border-radius: $radius;
-    background: none;
-    color: var(--ink);
-    font: 500 15px/1.4 $spring-font-family;
-    text-align: left;
-    text-decoration: underline var(--edge);
+  &:hover span {
+    text-decoration: underline;
     text-underline-offset: 4px;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-    @include focus-ring;
+  }
+}
 
-    &:hover {
-      background: var(--tint);
-    }
+.mcp-entity[aria-expanded='true'] span {
+  font-weight: 600;
+}
 
-    &[aria-pressed='true'] {
-      border-color: var(--focus);
-      box-shadow: inset 0 0 0 1px var(--focus);
-      background: var(--tint);
-      text-decoration: none;
-    }
-
-    &:disabled {
-      background: none;
-      color: var(--muted);
-      text-decoration: none;
-      cursor: default;
-    }
+.mcp-preview {
+  @media (min-width: $wide) {
+    position: sticky;
+    top: 18px;
   }
 }
 
@@ -2058,21 +2045,6 @@ body.dark .field-select svg {
   ul {
     margin: 0;
     list-style: none;
-  }
-}
-
-@media (min-width: 861px) {
-  .page .mcp-stage {
-    grid-template-columns: minmax(0, 320px) minmax(0, 520px);
-    column-gap: 96px;
-  }
-}
-
-// Below the choices and the sheet that tells how to connect
-@media (min-width: $wide) {
-  .project > .mcp-stage {
-    grid-area: 2 / 1 / auto / -1;
-    margin-top: 0;
   }
 }
 
@@ -2131,10 +2103,11 @@ body.dark .field-select svg {
   }
 }
 
-.mcp-stage .mcp-chat {
+:is(.mcp-stage, .mcp-preview) .mcp-chat {
   display: flex;
   flex-direction: column;
   height: 440px;
+  padding: 0;
   background: #e9f5ea;
 
   h3 {
@@ -2142,6 +2115,7 @@ body.dark .field-select svg {
     flex-shrink: 0;
     align-items: center;
     gap: 10px;
+    margin: 0;
     padding: 15px 18px;
     background: #cbe4d1;
   }
@@ -2184,6 +2158,11 @@ body.dark .field-select svg {
   }
 }
 
+// With room for the button
+.mcp-preview .mcp-chat {
+  height: 484px;
+}
+
 .mcp-messages {
   display: flex;
   flex: 1;
@@ -2196,8 +2175,29 @@ body.dark .field-select svg {
   overscroll-behavior: contain;
 }
 
+.mcp-next {
+  flex-shrink: 0;
+  min-height: 48px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #a3c9ae;
+  background: none;
+  color: #0d2f2b;
+  font: 600 15px/1.4 $spring-font-family;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:hover {
+    background: #cbe4d1;
+  }
+
+  &:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
 // The square corner points at who is talking.
-.mcp-stage .mcp-message {
+.mcp-chat .mcp-message {
   flex-shrink: 0;
   box-sizing: border-box;
   max-width: 88%;
@@ -2691,21 +2691,6 @@ body.dark .field-select svg {
   .mcp-stage {
     padding: 16px;
   }
-
-  .mcp-picker {
-    thead th {
-      width: 14%;
-      font-size: 13px;
-    }
-
-    th .checkbox-label {
-      padding-right: 4px;
-    }
-
-    button {
-      padding: 4px 6px;
-    }
-  }
 }
 
 // Motion. Paper unfolds from its top edge; everything else only eases.
@@ -2801,6 +2786,11 @@ body.dark .field-select svg {
   // The build file, also when another build tool is chosen.
   .project-preview section + section {
     animation: type-unfold 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .mcp-entities .mcp-boxes {
+    animation: type-unfold 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform-origin: top;
   }
 
   .mcp-message,

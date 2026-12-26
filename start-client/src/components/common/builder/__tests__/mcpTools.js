@@ -1,4 +1,4 @@
-import getTools, { hasTools } from '../mcpTools'
+import getTools, { describeTools, hasTools, isToolsMixed } from '../mcpTools'
 
 const field = (fieldName, classType) => ({ fieldName, classType })
 const orderItem = {
@@ -112,5 +112,30 @@ describe('hasTools', () => {
     expect(hasTools({ ...orderItem, generateRestController: false })).toBe(
       false
     )
+  })
+})
+
+describe('the tools of several entities', () => {
+  const withTools = mcpOperations => ({ ...orderItem, mcpOperations })
+
+  it('should be described in a few words', () => {
+    expect(describeTools(orderItem)).toBe('All tools')
+    expect(describeTools(withTools(['GET_BY_ID', 'GET_ALL']))).toBe('Read only')
+    expect(describeTools(withTools(['DELETE', 'GET_ALL']))).toBe(
+      'Get all, Delete'
+    )
+    expect(
+      describeTools(withTools(['GET_ALL', 'GET_BY_ID', 'CREATE', 'UPDATE']))
+    ).toBe('All but Delete')
+    expect(describeTools(withTools([]))).toBe('No tools')
+  })
+
+  it('should only be mixed if they differ', () => {
+    const read = withTools(['GET_ALL', 'GET_BY_ID'])
+    expect(isToolsMixed([])).toBe(false)
+    expect(isToolsMixed([read, withTools(['GET_BY_ID', 'GET_ALL'])])).toBe(
+      false
+    )
+    expect(isToolsMixed([read, orderItem])).toBe(true)
   })
 })

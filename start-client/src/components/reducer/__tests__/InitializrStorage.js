@@ -65,6 +65,21 @@ describe('What is saved in the browser', () => {
     ).toEqual([])
   })
 
+  it('should give a new entity the tools that all the others have', () => {
+    const add = from => reducer(from, { type: 'ADD_DOMAIN_CLASS' })
+    const setTools = (from, index, value) =>
+      reducer(from, {
+        type: 'UPDATE_DOMAIN_CLASS',
+        payload: { index, field: 'mcpOperations', value },
+      })
+    const read = ({ values }) =>
+      values.domainClassDescriptions.map(({ mcpOperations }) => mcpOperations)
+    const one = setTools(add(state), 0, ['GET_ALL'])
+    const two = add(one)
+    expect(read(two)).toEqual([['GET_ALL'], ['GET_ALL']])
+    expect(read(add(setTools(two, 1, [])))[2]).toBe(undefined)
+  })
+
   it('should set the controllers for all entities, or for each one', () => {
     const [rest, web, graphQl] = controllers
     const go = (from, type, payload) => reducer(from, { type, payload })

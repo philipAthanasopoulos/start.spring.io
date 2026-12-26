@@ -1,134 +1,191 @@
 import PropTypes from 'prop-types'
-import React, { useContext } from 'react'
+import React, { useContext, useState } from 'react'
+import get from 'lodash/get'
 
+import Radio from '../form/Radio'
+import Row from './Row'
 import { InitializrContext } from '../../reducer/Initializr'
-import { getOperations, hasTools, operations } from './mcpTools'
+import { hasController, listNames } from './controllers'
+import {
+  describeTools,
+  getOperations,
+  isToolsMixed,
+  operations,
+} from './mcpTools'
 
-function ToolBox({ id, label, checked, isPartly, onChange }) {
+const scopes = [
+  { key: 'ALL', text: 'All entities' },
+  { key: 'EACH', text: 'Each entity' },
+]
+
+// A box with an icon for every tool. More than one can be on.
+function ToolBoxes({ id, chosen, onChange }) {
   return (
-    <label className='checkbox-label' htmlFor={id}>
-      <input
-        type='checkbox'
-        id={id}
-        className='input-checkbox'
-        aria-label={label}
-        checked={checked}
-        ref={input => {
-          // It can only be set from here.
-          if (input) Object.assign(input, { indeterminate: isPartly })
-        }}
-        onChange={onChange}
-      />
-    </label>
+    <div className='mcp-boxes' role='group' aria-labelledby={id}>
+      {operations.map(({ key, text, Icon }) => (
+        <label key={key} htmlFor={`${id}-${key}`} className='radio'>
+          <input
+            type='checkbox'
+            id={`${id}-${key}`}
+            checked={chosen.includes(key)}
+            onChange={({ target }) => onChange(key, target.checked)}
+          />
+          <span className='radio-content'>
+            <Icon size={18} />
+            {text}
+          </span>
+        </label>
+      ))}
+    </div>
   )
 }
 
-ToolBox.defaultProps = { isPartly: false }
-
-ToolBox.propTypes = {
+ToolBoxes.propTypes = {
   id: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  checked: PropTypes.bool.isRequired,
-  isPartly: PropTypes.bool,
+  chosen: PropTypes.arrayOf(PropTypes.string).isRequired,
   onChange: PropTypes.func.isRequired,
 }
 
-// Which entities an assistant gets to see, and what it can do with them. The
-// example shows one of them, which follows what is chosen here.
-export default function McpToolPicker({ entities, shown, onShow }) {
-  const { dispatch } = useContext(InitializrContext)
-  const choose = (index, value, operation) => {
+// What an assistant can do with the entities: the same with all of them, or
+// something else with each. The chat follows what is chosen here.
+export default function McpToolPicker({
+  entities,
+  picked,
+  disabled,
+  onShow,
+  onEntities,
+}) {
+  const { values, dispatch } = useContext(InitializrContext)
+  const all = get(values, 'domainClassDescriptions', [])
+  const isMixed = isToolsMixed(all)
+  const [isEach, setIsEach] = useState(false)
+  const scope = isMixed || isEach ? 'EACH' : 'ALL'
+  // What they all have, so that no entity gets a tool that it did not have.
+  const shared = operations
+    .map(({ key }) => key)
+    .filter(key => all.every(entity => getOperations(entity).includes(key)))
+
+  const setForAll = mcpOperations =>
     dispatch({
-      type: 'UPDATE_DOMAIN_CLASS',
-      payload: { index, field: 'mcpOperations', value },
+      type: 'UPDATE',
+      payload: {
+        domainClassDescriptions: all.map(entity => ({
+          ...entity,
+          mcpOperations,
+        })),
+      },
     })
-    onShow(index, operation)
-  }
+  const toggle = (chosen, key, isOn) =>
+    isOn ? [...chosen, key] : chosen.filter(other => other !== key)
+
+  const ready = entities.filter(({ entity }) => hasController(entity))
+  const others = entities.filter(({ entity }) => !hasController(entity))
+  const open = (ready.find(({ index }) => index === picked) || ready[0]).index
 
   return (
-    <table className='mcp-picker'>
-      <caption>
-        What can assistants do?
-        {entities.some(({ entity }) => hasTools(entity)) && (
-          <span>Select a name to see its tools in the example.</span>
-        )}
-      </caption>
-      <thead>
-        <tr>
-          <th scope='col'>Entity</th>
-          {operations.map(({ key, text }) => (
-            <th key={key} scope='col'>
-              {text}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {entities.map(({ entity, index }) => {
-          const { className } = entity
-          const chosen = getOperations(entity)
-          const isAll = chosen.length === operations.length
-          return (
-            <tr key={index}>
-              <th scope='row'>
-                <div>
-                  <ToolBox
+    <fieldset className='mcp-picker' disabled={disabled}>
+      <Row id='mcp-scope' text='Choose for'>
+        <Radio
+          labelledBy='mcp-scope'
+          options={scopes}
+          selected={scope}
+          onChange={key => {
+            setIsEach(key === 'EACH')
+            if (key === 'ALL' && isMixed) setForAll(shared)
+          }}
+        />
+      </Row>
+      {scope === 'ALL' ? (
+        <Row id='mcp-tools' text='Tools'>
+          <ToolBoxes
+            id='mcp-tools'
+            chosen={shared}
+            onChange={(key, isOn) => {
+              setForAll(toggle(shared, key, isOn))
+              onShow(picked, isOn ? key : undefined)
+            }}
+          />
+          {others.length > 0 && (
+            <p className='page-note'>
+              {listNames(others.map(({ entity }) => entity.className))}{' '}
+              {others.length > 1 ? 'need' : 'needs'} a controller, under{' '}
+              <button type='button' className='text-link' onClick={onEntities}>
+                Entities
+              </button>
+              .
+            </p>
+          )}
+        </Row>
+      ) : (
+        <ul className='mcp-entities'>
+          {entities.map(({ entity, index }) => {
+            const name = <span id={`mcp-${index}`}>{entity.className}</span>
+            if (!hasController(entity)) {
+              return (
+                <li key={index}>
+                  <div className='mcp-entity'>
+                    {name}
+                    <button
+                      type='button'
+                      className='text-link'
+                      onClick={onEntities}
+                    >
+                      Needs a controller
+                    </button>
+                  </div>
+                </li>
+              )
+            }
+            return (
+              <li key={index}>
+                <button
+                  type='button'
+                  className='mcp-entity'
+                  aria-expanded={index === open}
+                  onClick={() => onShow(index)}
+                >
+                  {name}
+                  <small>{describeTools(entity)}</small>
+                </button>
+                {index === open && (
+                  <ToolBoxes
                     id={`mcp-${index}`}
-                    label={`${className}: all tools`}
-                    checked={isAll}
-                    isPartly={!isAll && chosen.length > 0}
-                    onChange={() =>
-                      choose(
-                        index,
-                        isAll ? [] : operations.map(({ key }) => key)
-                      )
-                    }
+                    chosen={getOperations(entity)}
+                    onChange={(key, isOn) => {
+                      dispatch({
+                        type: 'UPDATE_DOMAIN_CLASS',
+                        payload: {
+                          index,
+                          field: 'mcpOperations',
+                          value: toggle(getOperations(entity), key, isOn),
+                        },
+                      })
+                      onShow(index, isOn ? key : undefined)
+                    }}
                   />
-                  <button
-                    type='button'
-                    aria-pressed={index === shown}
-                    disabled={!hasTools(entity)}
-                    onClick={() => onShow(index)}
-                  >
-                    {className}
-                  </button>
-                </div>
-              </th>
-              {operations.map(({ key, text }) => (
-                <td key={key}>
-                  <ToolBox
-                    id={`mcp-${index}-${key}`}
-                    label={`${className}: ${text}`}
-                    checked={chosen.includes(key)}
-                    onChange={({ target }) =>
-                      target.checked
-                        ? choose(index, [...chosen, key], key)
-                        : choose(
-                            index,
-                            chosen.filter(other => other !== key)
-                          )
-                    }
-                  />
-                </td>
-              ))}
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </fieldset>
   )
 }
 
 McpToolPicker.propTypes = {
-  // With their place in the list of all entities
+  // With their place in the list of all entities. One has a controller.
   entities: PropTypes.arrayOf(
     PropTypes.shape({
       entity: PropTypes.shape({ className: PropTypes.string }).isRequired,
       index: PropTypes.number.isRequired,
     })
   ).isRequired,
-  // The place of the one in the example
-  shown: PropTypes.number.isRequired,
+  // The place of the one that was chosen last
+  picked: PropTypes.number.isRequired,
+  // The tools are only chosen for a server that is there.
+  disabled: PropTypes.bool.isRequired,
   // Gets that place, and the tool to use if another one is wanted.
   onShow: PropTypes.func.isRequired,
+  onEntities: PropTypes.func.isRequired,
 }

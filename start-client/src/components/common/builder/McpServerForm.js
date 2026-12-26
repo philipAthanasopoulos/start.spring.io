@@ -1,14 +1,16 @@
 import React, { useContext, useState } from 'react'
 import get from 'lodash/get'
+import { VscMcp } from 'react-icons/vsc'
 
 import Control from './Control'
-import McpStage from './McpStage'
+import McpPreview from './McpPreview'
 import McpToolPicker from './McpToolPicker'
 import MarkedCode from '../layout/MarkedCode'
+import Toggle from '../form/Toggle'
 import { AppContext } from '../../reducer/App'
 import { CopyButton } from './ConnectionPreview'
 import { InitializrContext } from '../../reducer/Initializr'
-import { hasController, listNames } from './controllers'
+import { hasController } from './controllers'
 import { getNamedFields, getOperations, hasTools, mcpServer } from './mcpTools'
 
 const example = {
@@ -31,17 +33,12 @@ function McpServerForm() {
   const isIncluded = get(values, 'dependencies', []).includes(mcpServer)
   // With their place in the list of all entities
   const named = get(values, 'domainClassDescriptions', [])
-    .map((entity, index) => ({
-      // The tools are only chosen for a server that is there.
-      entity: isIncluded ? entity : { ...entity, mcpOperations: undefined },
-      index,
-    }))
+    .map((entity, index) => ({ entity, index }))
     .filter(
       ({ entity }) => entity.className && getNamedFields(entity).length > 0
     )
-  const ready = named.filter(({ entity }) => hasController(entity))
-  const others = named.filter(({ entity }) => !hasController(entity))
-  const usable = ready.filter(({ entity }) => hasTools(entity))
+  const isReady = named.some(({ entity }) => hasController(entity))
+  const usable = named.filter(({ entity }) => hasTools(entity))
 
   const [picked, setPicked] = useState(0)
   const [current, setCurrent] = useState('GET_ALL')
@@ -49,60 +46,14 @@ function McpServerForm() {
   const shown =
     usable.find(({ index }) => index === picked) || usable[0] || example
   const chosen = getOperations(shown.entity)
+  // The chat goes on with the next entity, and after the last with the first.
+  const next =
+    usable.length > 1
+      ? usable[(usable.indexOf(shown) + 1) % usable.length]
+      : undefined
 
-  const toEntities = (
-    <button
-      type='button'
-      className='text-link'
-      onClick={() => dispatchApp({ type: 'SET_TAB', payload: 'entities' })}
-    >
-      Entities
-    </button>
-  )
-  const notes = (
-    <div className='mcp-notes'>
-      {ready.length === 0 && (
-        <p className='page-note'>
-          Your project has no tools yet. Give an entity a controller, under{' '}
-          {toEntities}.
-        </p>
-      )}
-      {ready.length > 0 && usable.length === 0 && (
-        <p className='page-note'>
-          No tools are chosen, so an assistant can’t do anything yet.
-        </p>
-      )}
-      {ready.length > 0 && others.length > 0 && (
-        <p className='page-note'>
-          {listNames(others.map(({ entity }) => entity.className))}{' '}
-          {others.length > 1
-            ? 'have no tools. They need'
-            : 'has no tools. It needs'}{' '}
-          a controller, which you turn on under {toEntities}.
-        </p>
-      )}
-      {isIncluded && usable.length > 0 && usable.length < named.length && (
-        <p className='page-note'>
-          An entity without tools can still show up inside the records that link
-          to it.
-        </p>
-      )}
-      {shown === example && (
-        <p className='page-note'>
-          The example below is not part of your project.
-        </p>
-      )}
-    </div>
-  )
-  const stage = (
-    <McpStage
-      key={`${shown.index}-${chosen}`}
-      entity={shown.entity}
-      chatNumber={Math.max(0, shown.index)}
-      first={Math.max(0, chosen.indexOf(current))}
-      onAsk={index => setCurrent(chosen[index])}
-    />
-  )
+  const openEntities = () =>
+    dispatchApp({ type: 'SET_TAB', payload: 'entities' })
   const command = `claude mcp add --transport http «${
     get(values, 'meta.artifact') || 'demo'
   }» http://localhost:8000/mcp`
@@ -111,88 +62,95 @@ function McpServerForm() {
     <Control
       text='MCP server'
       action={
-        <label
-          className='checkbox-label mcp-include'
-          htmlFor='include-mcp-server'
-        >
-          <input
-            type='checkbox'
-            id='include-mcp-server'
-            className='input-checkbox'
+        // The input is in the toggle.
+        // eslint-disable-next-line jsx-a11y/label-has-associated-control
+        <label className='mcp-include'>
+          <span id='mcp-include'>Add to my project</span>
+          <Toggle
+            labelledBy='mcp-include'
             checked={isIncluded}
-            onChange={({ target }) =>
+            onChange={isOn =>
               dispatch({
-                type: target.checked ? 'ADD_DEPENDENCY' : 'REMOVE_DEPENDENCY',
+                type: isOn ? 'ADD_DEPENDENCY' : 'REMOVE_DEPENDENCY',
                 payload: { id: mcpServer },
               })
             }
+            Icon={VscMcp}
           />
-          Add to my project
         </label>
       }
     >
-      <p className='page-note mcp-intro'>
-        Claude, Copilot and other assistants work with your data from the first
-        start. You decide what they can do. Choose a tool and watch.
-      </p>
-      {isIncluded ? (
-        <div className='project'>
-          <div>
-            {ready.length > 0 && (
-              <McpToolPicker
-                entities={ready}
-                shown={shown.index}
-                onShow={(index, operation = current) => {
-                  setPicked(index)
-                  setCurrent(operation)
-                }}
-              />
-            )}
-            {notes}
-          </div>
-          {stage}
-          {ready.length > 0 && (
-            <aside className='project-preview is-needed'>
-              <section>
-                <h3>Connect an assistant</h3>
-                <p>Start your project, then run this for Claude Code.</p>
-                <MarkedCode>{command}</MarkedCode>
-                <CopyButton text={command.replace(/[«»]/g, '')} />
-              </section>
-              <section>
-                <h3>There is no login</h3>
-                <p>
-                  Everyone who can reach this address can use these tools on
-                  your data, so protect it before you put the project online.
-                </p>
-              </section>
-            </aside>
+      <div className='project'>
+        <div className='mcp-choices'>
+          <p className='page-note'>
+            Claude, Copilot and others work with your data from the first start.
+          </p>
+          {isReady ? (
+            <McpToolPicker
+              entities={named}
+              picked={picked}
+              disabled={!isIncluded}
+              onShow={(index, operation = current) => {
+                setPicked(index)
+                setCurrent(operation)
+              }}
+              onEntities={openEntities}
+            />
+          ) : (
+            <p className='page-note'>
+              Book is only an example. For your own tools, give an entity a
+              controller under{' '}
+              <button
+                type='button'
+                className='text-link'
+                onClick={openEntities}
+              >
+                Entities
+              </button>
+              .
+            </p>
+          )}
+          {isReady && usable.length === 0 && (
+            <p className='page-note'>
+              No tools are chosen, so assistants can’t do anything. Book is only
+              an example.
+            </p>
+          )}
+          {isIncluded && usable.length > 0 && usable.length < named.length && (
+            <p className='page-note'>
+              Entities without tools can still show up in records that link to
+              them.
+            </p>
           )}
         </div>
-      ) : (
-        <>
-          {usable.length > 1 && (
-            <div className='control control-inline mcp-entities'>
-              <span id='mcp-entity' className='field-label'>
-                Entity
-              </span>
-              <select
-                aria-labelledby='mcp-entity'
-                value={shown.index}
-                onChange={event => setPicked(+event.target.value)}
-              >
-                {usable.map(({ entity, index }) => (
-                  <option key={index} value={index}>
-                    {entity.className}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <aside className='project-preview is-needed mcp-preview'>
+          <McpPreview
+            key={`${shown.index}-${chosen}`}
+            entity={shown.entity}
+            chatNumber={Math.max(0, shown.index)}
+            first={Math.max(0, chosen.indexOf(current))}
+            onAsk={setCurrent}
+            onEnd={
+              next &&
+              (() => {
+                setPicked(next.index)
+                setCurrent(getOperations(next.entity)[0])
+              })
+            }
+          />
+          {isIncluded && isReady && (
+            <section>
+              <h3>Connect Claude Code</h3>
+              <p>
+                Start your project, then run this. <b>There is no login</b>, so
+                protect it before you go online.
+              </p>
+              <MarkedCode>{command}</MarkedCode>
+              <CopyButton text={command.replace(/[«»]/g, '')} />
+            </section>
           )}
-          {notes}
-          {stage}
-        </>
-      )}
+        </aside>
+      </div>
     </Control>
   )
 }
