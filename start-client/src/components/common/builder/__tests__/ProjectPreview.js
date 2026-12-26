@@ -26,6 +26,13 @@ describe('getFolders', () => {
       getFolders({ domainClassDescriptions, architecture: 'MVC' })
     ).toEqual(['controllers', 'domain', 'repositories'])
     expect(
+      getFolders({
+        domainClassDescriptions: [
+          { ...entity('User', false), dtos: [{ use: 'BOTH' }] },
+        ],
+      })
+    ).toEqual(['domain', 'dtos', 'repositories'])
+    expect(
       getFolders({ domainClassDescriptions: [entity('User', false)] })
     ).toEqual(['domain', 'repositories'])
   })

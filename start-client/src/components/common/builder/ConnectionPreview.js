@@ -1,9 +1,11 @@
 import PropTypes from 'prop-types'
 import React, { useEffect, useState } from 'react'
+import get from 'lodash/get'
 import { CopyToClipboard } from 'react-copy-to-clipboard'
 
 import MarkedCode from '../layout/MarkedCode'
 import { getBuildFile } from './ProjectPreview'
+import { mongodb } from './databases'
 import { removeAccents } from '../../utils/ProjectNames'
 
 const writeMaven = (library, scope) => {
@@ -31,13 +33,16 @@ const writeSettings = (url = '', username = '', password = '') =>
     `JDBC_DATABASE_PASSWORD=${password}`,
   ].join('\n')
 
-export const writeConnection = (database, name, version) =>
-  writeSettings(
-    database.url(`«${name}»`, version),
+export const writeConnection = (database, name, version) => {
+  const url = database.url(`«${name}»`, version)
+  if (database === mongodb) return `MONGODB_URI=${url}`
+  return writeSettings(
+    url,
     ...(database.isFile
       ? []
       : [`«${database.username || 'username'}»`, '«password»'])
   )
+}
 
 export function CopyButton({ text }) {
   const [copied, setCopied] = useState(false)
@@ -59,10 +64,11 @@ export function CopyButton({ text }) {
 
 CopyButton.propTypes = { text: PropTypes.string.isRequired }
 
-// A folded sheet with what the chosen database needs, and what it adds.
+// A folded sheet with what the chosen databases need, and what they add.
 export default function ConnectionPreview({
   database,
   version,
+  mongodbVersion,
   other,
   project,
   artifact,
@@ -78,7 +84,7 @@ export default function ConnectionPreview({
       <MarkedCode>{code}</MarkedCode>
     </section>
   ))
-  if (!database) {
+  if (!database && !mongodbVersion) {
     return (
       <aside className='project-preview is-needed' aria-live='polite'>
         <section>
@@ -95,32 +101,45 @@ export default function ConnectionPreview({
     )
   }
   const name = removeAccents(artifact || '').replace(/\W+/g, '_') || 'demo'
-  const title = `${database.text} ${version}`.trim()
+  const title = database ? `${database.text} ${version}`.trim() : other
+  const mongodbTitle = mongodbVersion && `MongoDB ${mongodbVersion}`
+  // What runs on its own, so not a file
+  const servers = [version && title, mongodbTitle].filter(Boolean)
   const settings = [
-    writeConnection(database, name, version),
-    ...(hasRedis ? ['REDIS_URL=redis://«localhost:6379»'] : []),
-  ].join('\n')
+    database && writeConnection(database, name, version),
+    !database && other && writeSettings(),
+    hasRedis && 'REDIS_URL=redis://«localhost:6379»',
+    mongodbVersion && writeConnection(mongodb, name),
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const describe = () => {
+    if (!title)
+      return 'The project finds it on your own computer by itself. If it runs anywhere else, set this environment variable.'
+    if (get(database, 'isFile'))
+      return `Set these environment variables before you start the project. It creates the file of ${title} itself${
+        hasRedis || mongodbVersion ? '.' : ', so there is nothing to install.'
+      }`
+    return 'Set these environment variables before you start the project. Change the highlighted parts to match your database.'
+  }
   return (
     <aside className='project-preview is-needed' aria-live='polite'>
       <section>
-        <h3>Connect to {title}</h3>
-        <p>
-          {database.isFile
-            ? `Set these environment variables before you start the project. It creates the file itself${
-                hasRedis ? '.' : ', so there is nothing to install.'
-              }`
-            : 'Set these environment variables before you start the project. Change the highlighted parts to match your database.'}
-        </p>
+        <h3>
+          Connect to {[title, mongodbTitle].filter(Boolean).join(' and ')}
+        </h3>
+        <p>{describe()}</p>
         <MarkedCode>{settings}</MarkedCode>
         <CopyButton text={settings.replace(/[«»]/g, '')} />
       </section>
-      {version && (
+      {servers.length > 0 && (
         <section>
           <h3>compose.yaml</h3>
           <p>
-            Runs {title} on your own computer, with the username and password
-            above. You only need Docker
-            {database.key === 'sqlserver' &&
+            Runs {servers.join(' and ')} on your own computer
+            {version && ', with the username and password above'}. You only need
+            Docker
+            {get(database, 'key') === 'sqlserver' &&
               ', and HELP.md has the command that creates the database'}
             .
           </p>
@@ -128,14 +147,17 @@ export default function ConnectionPreview({
         </section>
       )}
       {/* The key makes the sheet of another database unfold in its place. */}
-      <section key={database.key}>
+      <section key={get(database, 'key', '')}>
         <h3>{getBuildFile(project)}</h3>
         <MarkedCode>
           {[
-            ...database.drivers.map(library => write(library, 'runtimeOnly')),
-            ...(cache ? cache.libraries : []).map(library =>
-              write(library, 'implementation')
+            ...get(database, 'drivers', []).map(library =>
+              write(library, 'runtimeOnly')
             ),
+            ...[
+              ...(mongodbVersion ? mongodb.drivers : []),
+              ...(cache ? cache.libraries : []),
+            ].map(library => write(library, 'implementation')),
           ].join('\n')}
         </MarkedCode>
       </section>
@@ -160,6 +182,7 @@ terraform -chdir=«terraform» apply`}
 ConnectionPreview.defaultProps = {
   database: null,
   version: '',
+  mongodbVersion: '',
   other: '',
   project: '',
   artifact: '',
@@ -178,6 +201,7 @@ ConnectionPreview.propTypes = {
     username: PropTypes.string,
   }),
   version: PropTypes.string,
+  mongodbVersion: PropTypes.string,
   other: PropTypes.string,
   project: PropTypes.string,
   artifact: PropTypes.string,

@@ -7,43 +7,53 @@ import { Link } from 'react-router'
 import Cache from './Cache'
 import Crane, { CraneFigure } from './Crane'
 import Files from './Files'
+import Import from './Import'
 import Saves from './Saves'
+import Uml from './Uml'
 import BoxOptions from '../form/BoxOptions'
 import MarkedCode from '../layout/MarkedCode'
 import crane from '../../../images/crane.svg'
-import databases from '../builder/databases'
+import databases, { mongodb } from '../builder/databases'
 import { AppContext } from '../../reducer/App'
 import { InitializrContext, hasSavedWork } from '../../reducer/Initializr'
 import { isStill } from '../../utils/Rows'
-import kinds, { hasArrow } from '../UmlGraph/kinds'
-import { toEntities, toGraphQl, toLinkCode, toNames, toSql } from './example'
+import kinds from '../UmlGraph/kinds'
+import { toCollections, toEntities, toGraphQl, toNames, toSql } from './example'
 import McpStage from '../builder/McpStage'
 import { writeConnection } from '../builder/ConnectionPreview'
 
 // «Marked» words come from the diagram and are highlighted on the sheet.
 const entityCode = (
-  cls,
+  { cls, path },
   lombok,
   [, to, label],
   hasVersion,
-  hasCache
-) => `@Entity${lombok ? '\n@Getter\n@Setter' : ''}${
-  hasCache ? '\n@Cacheable' : ''
-}
+  hasCache,
+  isMongo
+) => `${isMongo ? `@Document("«${path}»")` : '@Entity'}${
+  lombok ? '\n@Getter\n@Setter' : ''
+}${hasCache ? '\n@Cacheable' : ''}
 public class «${cls}» {
 
-  @Id
-  @GeneratedValue
+  @Id${isMongo ? '' : '\n  @GeneratedValue'}
   private Long id;
 
   private String «name»;
   private String «email»;
 ${hasVersion ? '\n  @Version\n  private Long version;\n' : ''}
-  «@${label.replace(/ ./g, ([, letter]) => letter.toUpperCase())}»
+  «@${
+    isMongo
+      ? 'DocumentReference'
+      : label.replace(/ ./g, ([, letter]) => letter.toUpperCase())
+  }»
   private ${to === '*' ? 'List<«Book»> «books»' : '«Book» «book»'};
 ${lombok ? '' : '\n  // getters and setters\n'}}`
 
-const restCode = ({ cls, item, path, all }, hasServices) => `@RestController
+const restCode = (
+  { cls, item, path, all },
+  hasServices,
+  hasDtos
+) => `@RestController
 @RequestMapping("/api/«${path}»")
 public class «${cls}»Controller {
 
@@ -51,13 +61,17 @@ public class «${cls}»Controller {
       «${item}»${hasServices ? 'Service' : 'Repository'};
 
   @GetMapping
-  public List<«${cls}»>
+  public List<«${cls}»${hasDtos ? 'Dto' : ''}>
       getAll«${all}»() {
     return ${
       hasServices
         ? `«${item}»Service\n        .getAll«${all}»()`
         : `«${item}»Repository\n        .findAll()`
-    };
+    }${
+  hasDtos
+    ? `\n        .stream()\n        .map(«${cls}»Dto::from)\n        .toList()`
+    : ''
+};
   }
 
   // create, update, delete
@@ -77,6 +91,8 @@ const viewCode = ({ item, path, all }) => `<h1>List of «${all}»</h1>
     </td>
   </tr>
 </table>`
+
+const allDatabases = [...databases, mongodb]
 
 function Panel({ title, open = true, lean, isBelow, children }) {
   return (
@@ -105,183 +121,13 @@ Panel.propTypes = {
   children: PropTypes.node.isRequired,
 }
 
-// Half a link, up to the crease. As in the builder, arrows point at the "many".
-function UmlLine({ side, count, other, shown }) {
-  const arrow = hasArrow([count, other], 0) ? 'has-arrow' : ''
-  return (
-    <span
-      className={`uml-line uml-${side} ${arrow} ${shown ? '' : 'is-off'}`}
-      aria-hidden='true'
-    >
-      <span>{count}</span>
-    </span>
-  )
-}
-
-UmlLine.propTypes = {
-  side: PropTypes.oneOf(['before', 'after']).isRequired,
-  count: PropTypes.string.isRequired,
-  other: PropTypes.string.isRequired,
-  shown: PropTypes.bool,
-}
-
-UmlLine.defaultProps = { shown: true }
-
-// The kinds of link to choose from, each with its line as the diagram has it.
-const links = Object.entries(kinds).map(([key, [from, to, text]]) => ({
-  key,
-  text,
-  Icon: () => (
-    <span className='uml-whole' aria-hidden='true'>
-      <UmlLine side='after' count={from} other={to} />
-      <UmlLine side='before' count={to} other={from} />
-    </span>
-  ),
-}))
-
-// One class with its half of the lines, and the code that its links add.
-function UmlPanel({ name, fields, lean, open, before, after, goesOn, code }) {
-  return (
-    <div
-      className={`fold fold-${lean} ${open ? '' : 'is-folded'}`}
-      aria-hidden={!open}
-    >
-      <div className='fold-face'>
-        <div className='uml-row'>
-          {before}
-          <div className='uml-class'>
-            <strong>{name}</strong>
-            <ul>
-              {['id: Long', ...fields].map(field => (
-                <li key={field}>- {field}</li>
-              ))}
-            </ul>
-          </div>
-          {after}
-        </div>
-        <div className={`uml-code ${goesOn ? 'has-line' : ''}`}>
-          <MarkedCode key={code}>{code}</MarkedCode>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-UmlPanel.defaultProps = {
-  open: true,
-  before: null,
-  after: null,
-  goesOn: false,
-}
-
-UmlPanel.propTypes = {
-  name: PropTypes.string.isRequired,
-  fields: PropTypes.arrayOf(PropTypes.string).isRequired,
-  lean: PropTypes.oneOf(['up', 'down']).isRequired,
-  open: PropTypes.bool,
-  before: PropTypes.element,
-  after: PropTypes.element,
-  // On narrow screens, the line to the next class passes by the code.
-  goesOn: PropTypes.bool,
-  code: PropTypes.string.isRequired,
-}
-
-function Uml({ names, relation, onRelation, third, onThird, rest }) {
-  const [from, to, label] = kinds[relation]
-  const [book, publisher] = [toNames('Book'), toNames('Publisher')]
-  const [firstCode, bookCode] = toLinkCode(names, relation, book, rest)
-  const [thirdCode, publisherCode] = toLinkCode(
-    book,
-    'MANY_TO_ONE',
-    publisher,
-    rest
-  )
-
-  return (
-    <section className='home-uml'>
-      <div className='home-uml-text'>
-        <h2>Links that are right the first time</h2>
-        <p>
-          JPA mappings are easy to get wrong. Draw yours in UML and both ends
-          are correct: the owner, the foreign key, and no endless loops in your
-          JSON.
-        </p>
-        <h3 id='home-link'>{names.cls} to Book</h3>
-        <BoxOptions
-          labelledBy='home-link'
-          options={links}
-          selected={relation}
-          onChange={onRelation}
-        />
-        <label htmlFor='home-uml-third'>
-          <input
-            id='home-uml-third'
-            type='checkbox'
-            checked={third}
-            onChange={e => onThird(e.target.checked)}
-          />
-          Link Book to a third class
-        </label>
-      </div>
-      <div
-        className='home-uml-sheet'
-        role='group'
-        aria-label={`UML class diagram. ${
-          names.cls
-        } to Book: ${label.toLowerCase()}.${
-          third ? ' Book to Publisher: many to one.' : ''
-        }`}
-      >
-        {/* With a new key, a line that changes is drawn again. */}
-        <UmlPanel
-          lean='down'
-          name={names.cls}
-          fields={['name: String', 'email: String']}
-          after={
-            <UmlLine key={relation} side='after' count={from} other={to} />
-          }
-          goesOn
-          code={firstCode}
-        />
-        <UmlPanel
-          lean='up'
-          name='Book'
-          fields={['title: String']}
-          before={
-            <UmlLine key={relation} side='before' count={to} other={from} />
-          }
-          after={<UmlLine side='after' count='*' other='1' shown={third} />}
-          goesOn={third}
-          code={third ? `${bookCode}\n\n${thirdCode}` : bookCode}
-        />
-        <UmlPanel
-          lean='down'
-          open={third}
-          name='Publisher'
-          fields={['city: String']}
-          before={<UmlLine side='before' count='1' other='*' />}
-          code={publisherCode}
-        />
-      </div>
-    </section>
-  )
-}
-
-Uml.propTypes = {
-  names: PropTypes.shape({ cls: PropTypes.string }).isRequired,
-  relation: PropTypes.oneOf(Object.keys(kinds)).isRequired,
-  onRelation: PropTypes.func.isRequired,
-  third: PropTypes.bool.isRequired,
-  onThird: PropTypes.func.isRequired,
-  rest: PropTypes.bool.isRequired,
-}
-
 function Homepage() {
   const [name, setName] = useState('Author')
   const [hint, setHint] = useState(true)
   const [rest, setRest] = useState(true)
   const [graphQl, setGraphQl] = useState(true)
   const [web, setWeb] = useState(true)
+  const [hasDtos, setHasDtos] = useState(true)
   const [lombok, setLombok] = useState(false)
   const [useDb, setUseDb] = useState(true)
   const [db, setDb] = useState(databases[0])
@@ -309,9 +155,11 @@ function Homepage() {
     rest,
     web,
     graphQl,
+    hasDtos,
   }
   const choose = choice => setChoices({ ...choices, ...choice })
   const hasServices = choices.architecture === 'LAYERED'
+  const isMongo = useDb && db === mongodb
   const hasVersion = choices.locking === 'OPTIMISTIC' && useDb
   const isFull = rest && web
   const example = toEntities({ ...options, third })
@@ -329,7 +177,7 @@ function Homepage() {
     },
     {
       kind: 'Repository',
-      purpose: 'Spring Data JPA, ready to query.',
+      purpose: `Spring Data ${isMongo ? 'MongoDB' : 'JPA'}, ready to query.`,
       folder: 'repositories',
       files: c => [`${c.cls}Repository.java`],
     },
@@ -339,6 +187,13 @@ function Homepage() {
       folder: 'services',
       files: c => [`${c.cls}Service.java`],
       isLeftOut: !hasServices || !(rest || graphQl || web),
+    },
+    {
+      kind: 'DTO',
+      purpose: 'Records with just the fields you share.',
+      folder: 'dtos',
+      files: c => [`${c.cls}Dto.java`],
+      isLeftOut: !hasDtos,
     },
     {
       kind: 'REST controller',
@@ -381,19 +236,24 @@ function Homepage() {
     language: 'java',
     meta: { artifact: 'demo' },
   }
-  const dependencies = useDb ? [db.key, 'data-jpa', cache].filter(Boolean) : []
+  const storage = isMongo ? [db.key] : [db.key, 'data-jpa', cache]
+  const dependencies = useDb ? storage.filter(Boolean) : []
 
   const unfoldSheet = () =>
     sheet.current.scrollIntoView({ behavior: isStill() ? 'auto' : 'smooth' })
 
+  const openEntities = () =>
+    dispatchApp({ type: 'SET_TAB', payload: 'entities' })
+
   // The builder goes on with this example, unless there is work to go on with.
   const start = () => {
-    dispatchApp({ type: 'SET_TAB', payload: 'entities' })
+    openEntities()
     if (hasSavedWork()) return
     dispatch({ type: 'UPDATE', payload: { ...example, ...choices } })
     if (lombok)
       dispatch({ type: 'TOGGLE_LOMBOK', payload: { useLombok: true } })
-    if (useDb) {
+    if (isMongo) dispatch({ type: 'ADD_DEPENDENCY', payload: { id: db.key } })
+    else if (useDb) {
       dispatch({ type: 'SELECT_DATABASE', payload: { database: db.key } })
       dispatch({ type: 'SELECT_CACHE', payload: { cache } })
     }
@@ -419,8 +279,8 @@ function Homepage() {
           <div className='home-intro'>
             <p>
               Bootcrane writes the whole Spring Boot app around your classes:
-              REST and GraphQL APIs, web pages, database, caching, even the
-              Terraform for AWS. You start at the part only you can write.
+              REST and GraphQL APIs, web pages, SQL or MongoDB, caching, even
+              the Terraform for AWS. You start at the part only you can write.
             </p>
             <div className='home-actions'>
               <Link className='home-cta' to='/app' onClick={start}>
@@ -517,6 +377,15 @@ function Homepage() {
                 />
                 Web controller
               </label>
+              <label htmlFor='home-dtos'>
+                <input
+                  id='home-dtos'
+                  type='checkbox'
+                  checked={hasDtos}
+                  onChange={e => setHasDtos(e.target.checked)}
+                />
+                DTOs
+              </label>
               <label htmlFor='home-lombok'>
                 <input
                   id='home-lombok'
@@ -545,32 +414,48 @@ function Homepage() {
               </span>
               <BoxOptions
                 labelledBy='home-db'
-                options={databases}
+                options={allDatabases}
                 selected={db.key}
                 onChange={key =>
-                  setDb(databases.find(option => option.key === key))
+                  setDb(allDatabases.find(option => option.key === key))
                 }
               />
             </Panel>
-            <Panel title='Tables' lean='up' open={useDb}>
+            <Panel
+              title={isMongo ? 'Collections' : 'Tables'}
+              lean='up'
+              open={useDb}
+            >
               <MarkedCode>
-                {`-- created for you on the first start\n${toSql(
-                  drawn,
-                  db.key,
-                  hasVersion
-                )}`}
+                {isMongo
+                  ? `// created for you on the first save\n${toCollections(
+                      drawn,
+                      hasVersion
+                    )}`
+                  : `-- created for you on the first start\n${toSql(
+                      drawn,
+                      db.key,
+                      hasVersion
+                    )}`}
               </MarkedCode>
             </Panel>
             <Panel title='Connection' lean='down' open={useDb}>
-              <p>Environment variables, so passwords stay out of your code:</p>
+              <p>
+                {isMongo ? 'An environment variable' : 'Environment variables'},
+                so passwords stay out of your code:
+              </p>
               <MarkedCode>
                 {/* In short lines, so it does not break halfway a word. */}
                 {writeConnection(db, 'demo').replace(
-                  /URL=|\/\/|@|;/g,
+                  /UR[LI]=|\/\/|@|;/g,
                   '$&\n  '
                 )}
               </MarkedCode>
-              <p>Spring Data JPA and the {db.text} driver, included:</p>
+              <p>
+                {isMongo
+                  ? 'Spring Data MongoDB, included:'
+                  : `Spring Data JPA and the ${db.text} driver, included:`}
+              </p>
               <MarkedCode>
                 {db.drivers.map(driver => `«${driver}»`).join('\n')}
               </MarkedCode>
@@ -579,16 +464,17 @@ function Homepage() {
           <Panel title='Entity' lean='up'>
             <MarkedCode>
               {entityCode(
-                cls,
+                names,
                 lombok,
                 kinds[relation],
                 hasVersion,
-                useDb && cache
+                useDb && !isMongo && cache,
+                isMongo
               )}
             </MarkedCode>
           </Panel>
           <Panel title='REST controller' lean='down' open={rest}>
-            <MarkedCode>{restCode(names, hasServices)}</MarkedCode>
+            <MarkedCode>{restCode(names, hasServices, hasDtos)}</MarkedCode>
           </Panel>
           <Panel title='Web page' lean={rest ? 'up' : 'down'} open={web}>
             <MarkedCode>{viewCode(names)}</MarkedCode>
@@ -612,7 +498,10 @@ function Homepage() {
           third={third}
           onThird={setThird}
           rest={rest}
+          isMongo={isMongo}
         />
+
+        <Import rest={rest} isMongo={isMongo} onUpload={openEntities} />
 
         {/* With another example, the files are others too. */}
         <Files
@@ -623,13 +512,18 @@ function Homepage() {
           onChange={choose}
         />
 
-        <Cache cls={cls} cache={cache} onCache={setCache} />
+        {!isMongo && <Cache cls={cls} cache={cache} onCache={setCache} />}
 
         <Saves
           entity={example.domainClassDescriptions[0]}
           path={names.path}
-          locking={choices.locking}
+          locking={
+            isMongo && choices.locking === 'PESSIMISTIC'
+              ? 'NONE'
+              : choices.locking
+          }
           onLocking={locking => choose({ locking })}
+          isMongo={isMongo}
         />
 
         <section className='home-mcp'>
@@ -651,7 +545,7 @@ function Homepage() {
               <CraneFigure open={1} />
               <h3>Boilerplate: done</h3>
               <p>
-                Entities, repositories, services and controllers, in the
+                Entities, DTOs, repositories, services and controllers, in the
                 structure your team likes.
               </p>
             </li>
@@ -667,8 +561,8 @@ function Homepage() {
               <CraneFigure open={0.4} />
               <h3>Ready for real users</h3>
               <p>
-                Transactions, locking, and caching with Redis or Caffeine. Just
-                switch them on.
+                Transactions, locking, and caching with Redis or Caffeine, all
+                on Tomcat or Jetty. Just switch them on.
               </p>
             </li>
             <li>

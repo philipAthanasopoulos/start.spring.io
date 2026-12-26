@@ -16,7 +16,7 @@ import kinds from './kinds'
 import layout, { withoutBetween } from './layout'
 import toTables from './tables'
 import { findKey } from '../../utils/PrimaryKey'
-import { getLocking } from '../builder/databases'
+import { getLocking, isInMongo, isMongoAlone } from '../builder/databases'
 import { AppContext } from '../../reducer/App'
 import { ClassBox, ClassEnd } from './ClassShapes'
 import { InitializrContext } from '../../reducer/Initializr'
@@ -38,10 +38,6 @@ const types = {
     End: TableEnd,
   },
 }
-const choices = Object.entries(types).map(([key, { note }]) => ({
-  key,
-  text: `${key.toUpperCase()} (${note})`,
-}))
 const storageKey = 'diagramType'
 
 const font = 'Metropolis, Arial, sans-serif'
@@ -215,19 +211,25 @@ export default function Diagram() {
 
   const entities = get(values, 'domainClassDescriptions')
   const associations = get(values, 'associationDescriptions')
+  const dependencies = get(values, 'dependencies')
   const hasVersion = getLocking(values) === 'OPTIMISTIC'
 
   const { classes, classLinks, tables, tableLinks, missing } = useMemo(() => {
-    const named = (entities || []).map(({ className, fields }) => ({
-      name: className || '',
-      key: get(findKey(fields || []), 'fieldName'),
-      fields: (fields || [])
-        .filter(field => field.fieldName)
-        .map(({ fieldName, classType }) => [
-          fieldName,
-          classType ? classType.split('.').pop() : '',
-        ]),
-    }))
+    const named = (entities || []).map(entity => {
+      const { className, fields = [] } = entity
+      return {
+        name: className || '',
+        key: get(findKey(fields), 'fieldName'),
+        fields: fields
+          .filter(field => field.fieldName)
+          .map(({ fieldName, classType, unique }) => [
+            fieldName,
+            classType ? classType.split('.').pop() : '',
+            unique,
+          ]),
+        isDocument: isInMongo(entity, { dependencies }),
+      }
+    })
     const position = name =>
       name ? named.findIndex(item => item.name === name) : -1
     const found = (associations || [])
@@ -253,7 +255,7 @@ export default function Diagram() {
       tables: made.tables,
       tableLinks: made.links,
     }
-  }, [entities, associations, hasVersion])
+  }, [entities, associations, dependencies, hasVersion])
 
   // Both types share one plan with room for either, so that nothing moves when
   // the type changes. A class and its table have the same position in the lists.
@@ -334,7 +336,12 @@ export default function Diagram() {
             </span>
             <Radio
               labelledBy='diagram-type'
-              options={choices}
+              options={Object.entries(types).map(([key, { note }]) => ({
+                key,
+                text: `${key.toUpperCase()} (${
+                  key === 'er' && isMongoAlone(values) ? 'collections' : note
+                })`,
+              }))}
               selected={type}
               onChange={choose}
             />

@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types'
-import React, { useContext, useRef, useState } from 'react'
+import React, { memo, useCallback, useContext, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import get from 'lodash/get'
+import isEqual from 'lodash/isEqual'
 import {
+  BiFingerprint,
   BiKey,
   BiPlus,
   BiSearch,
@@ -13,15 +15,26 @@ import {
 import { Control } from './index'
 import { InitializrContext } from '../../reducer/Initializr'
 import { findKey, isGenerated } from '../../utils/PrimaryKey'
+import { isInMongo } from './databases'
+import { addDto, renameInDtos, renameLinked } from './dtos'
 import useRows from '../../utils/Rows'
 import { Button } from '../form'
 import ConfirmDialog from './ConfirmDialog'
+import DtoForm from './DtoForm'
+import NameInput from './NameInput'
+import SqlImport from './SqlImport'
 import TypePicker from './TypePicker'
 import findProblems from './problems'
 import { toEntities } from '../homepage/example'
-import { controllers, findLeftOut, isForAll, listNames } from './controllers'
-
-const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
+import {
+  controllers,
+  count,
+  findLeftOut,
+  hasController,
+  isForAll,
+  listNames,
+} from './controllers'
+import { needsRest } from '../frontend/frontend'
 
 // What is lost with an entity.
 const describeLoss = ({ className, fields }, associations) => {
@@ -38,59 +51,17 @@ const describeLoss = ({ className, fields }, associations) => {
     : 'It has no fields or relationships.'
 }
 
-// A name in the class box, with what is wrong with it below.
-function NameInput({
+// The controllers of one entity, or of all of them. REST stays on for pages that
+// get their records from it.
+function ControllerOptions({
   id,
-  label,
-  value,
-  placeholder,
-  problem,
+  options,
+  isRestNeeded,
+  isOn,
   onChange,
-  onEnter,
+  children,
 }) {
-  return (
-    <>
-      <input
-        type='text'
-        id={id}
-        className='input'
-        aria-label={label}
-        aria-invalid={!!problem}
-        aria-describedby={problem ? `${id}-problem` : undefined}
-        placeholder={placeholder}
-        autoComplete='off'
-        autoCapitalize='off'
-        spellCheck='false'
-        value={value}
-        onChange={onChange}
-        onKeyDown={event => {
-          if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return
-          // It would generate the project.
-          event.preventDefault()
-          if (!event.nativeEvent.isComposing) onEnter()
-        }}
-      />
-      {problem && (
-        <p id={`${id}-problem`} className='problem'>
-          {problem}
-        </p>
-      )}
-    </>
-  )
-}
-
-NameInput.propTypes = {
-  id: PropTypes.string.isRequired,
-  label: PropTypes.string.isRequired,
-  value: PropTypes.string.isRequired,
-  placeholder: PropTypes.string.isRequired,
-  problem: PropTypes.string.isRequired,
-  onChange: PropTypes.func.isRequired,
-  onEnter: PropTypes.func.isRequired,
-}
-
-// The controllers of one entity, or of all of them.
-function ControllerOptions({ id, options, isOn, onChange, children }) {
+  const isFixed = key => isRestNeeded && key === 'generateRestController'
   return (
     <div
       className='domain-options'
@@ -103,12 +74,14 @@ function ControllerOptions({ id, options, isOn, onChange, children }) {
           key={controller.key}
           className='checkbox-label'
           htmlFor={`${controller.key}-${id}`}
+          title={isFixed(controller.key) ? 'Your pages need it' : undefined}
         >
           <input
             type='checkbox'
             id={`${controller.key}-${id}`}
             className='input-checkbox'
-            checked={isOn(controller.key)}
+            checked={isOn(controller.key) || isFixed(controller.key)}
+            disabled={isFixed(controller.key)}
             onChange={event => onChange(controller, event.target.checked)}
           />
           {controller.text}
@@ -127,18 +100,36 @@ ControllerOptions.defaultProps = {
 ControllerOptions.propTypes = {
   id: PropTypes.string.isRequired,
   options: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string })),
+  isRestNeeded: PropTypes.bool.isRequired,
   isOn: PropTypes.func.isRequired,
   onChange: PropTypes.func.isRequired,
   children: PropTypes.node,
 }
 
-function Entity({ description, index, problems, hidden, onRename, onRemove }) {
-  const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
+// Only one that changes is drawn again, because an SQL schema can bring
+// hundreds of them. So it gets the values that it only needs later in a ref.
+const Entity = memo(function Entity({
+  description,
+  index,
+  problems,
+  leftOut,
+  hidden,
+  isPerEntity,
+  isDocument,
+  isRestNeeded,
+  latest,
+  dispatch: dispatchInitializr,
+  onRename,
+  onRemove,
+}) {
   const rows = useRows()
+  const dtoRows = useRows()
   const linkedName = useRef('')
+  const linkedField = useRef('')
+  const { dtos = [] } = description
 
   const isTaken = name =>
-    get(values, 'domainClassDescriptions', []).some(
+    get(latest.current, 'domainClassDescriptions', []).some(
       ({ className }, i) => i !== index && className === name
     )
 
@@ -156,28 +147,55 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
     dispatchInitializr({
       type: 'UPDATE',
       payload: {
-        associationDescriptions: get(values, 'associationDescriptions', []).map(
-          link => ({
-            ...link,
-            firstClassName: rename(link.firstClassName),
-            secondClassName: rename(link.secondClassName),
-          })
+        domainClassDescriptions: renameLinked(
+          latest.current,
+          linkedName.current,
+          value
+        ).map((entity, i) =>
+          i === index ? { ...entity, className: value } : entity
         ),
+        associationDescriptions: get(
+          latest.current,
+          'associationDescriptions',
+          []
+        ).map(link => ({
+          ...link,
+          firstClassName: rename(link.firstClassName),
+          secondClassName: rename(link.secondClassName),
+        })),
       },
     })
     linkedName.current = value
   }
 
+  const updateDtos = value =>
+    dispatchInitializr({
+      type: 'UPDATE_DOMAIN_CLASS',
+      payload: { index, field: 'dtos', value },
+    })
+
+  const isFieldTaken = (name, fieldIndex) =>
+    description.fields.some(
+      ({ fieldName }, i) => i !== fieldIndex && fieldName === name
+    )
+
   const handleFieldNameChange = (event, fieldIndex) => {
+    const { value } = event.target
     dispatchInitializr({
       type: 'UPDATE_FIELD',
       payload: {
         classIndex: index,
         fieldIndex,
         field: 'fieldName',
-        value: event.target.value,
+        value,
       },
     })
+    // The DTOs take over the new name, and wait like the relationships.
+    if (!linkedField.current || !value || isFieldTaken(value, fieldIndex))
+      return
+    const renamed = renameInDtos(description, linkedField.current, value)
+    if (renamed !== description) updateDtos(renamed.dtos)
+    linkedField.current = value
   }
 
   const handleFieldTypeChange = (value, fieldIndex) => {
@@ -188,6 +206,18 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
         fieldIndex,
         field: 'classType',
         value,
+      },
+    })
+  }
+
+  const handleToggleUnique = ({ unique }, fieldIndex) => {
+    dispatchInitializr({
+      type: 'UPDATE_FIELD',
+      payload: {
+        classIndex: index,
+        fieldIndex,
+        field: 'unique',
+        value: !unique,
       },
     })
   }
@@ -211,7 +241,6 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
   }
 
   const primaryKey = findKey(description.fields)
-  const leftOut = findLeftOut(description, values)
 
   const handleChooseKey = fieldIndex => {
     dispatchInitializr({
@@ -229,7 +258,7 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
 
   const describeKey = field => {
     if (field !== primaryKey) return 'Make this the primary key'
-    return isGenerated(field)
+    return isGenerated(field, isDocument)
       ? 'Primary key, filled in by the database'
       : 'Primary key, which you give to every new record yourself'
   }
@@ -260,7 +289,7 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
         <button
           type='button'
           className='icon-button'
-          onClick={onRemove}
+          onClick={() => onRemove(index)}
           title='Remove entity'
           aria-label='Remove entity'
         >
@@ -269,7 +298,16 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
       </div>
       <div ref={rows.list}>
         {description.fields.map((field, fieldIndex) => (
-          <div key={fieldIndex} className='domain-row domain-field'>
+          <div
+            key={fieldIndex}
+            className='domain-row domain-field'
+            onFocus={() => {
+              const { fieldName } = field
+              linkedField.current = isFieldTaken(fieldName, fieldIndex)
+                ? ''
+                : fieldName
+            }}
+          >
             <button
               type='button'
               className='icon-button key-button'
@@ -294,28 +332,80 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
               value={field.classType || ''}
               onChange={value => handleFieldTypeChange(value, fieldIndex)}
             />
-            {/* Without a primary key the project does not start. */}
+            {/* A primary key is unique already, and without one the project
+                does not start. */}
             {field !== primaryKey && (
-              <button
-                type='button'
-                className='icon-button'
-                onClick={() => rows.remove(fieldIndex, handleRemoveField)}
-                title='Remove field'
-                aria-label={`Remove field ${field.fieldName}`}
-              >
-                <BiTrash />
-              </button>
+              <>
+                <button
+                  type='button'
+                  className='icon-button unique-button'
+                  onClick={() => handleToggleUnique(field, fieldIndex)}
+                  title={
+                    field.unique
+                      ? 'Unique: two records can’t have the same'
+                      : 'Make this unique'
+                  }
+                  aria-label={`Unique: ${field.fieldName || 'unnamed field'}`}
+                  aria-pressed={!!field.unique}
+                >
+                  <BiFingerprint />
+                </button>
+                <button
+                  type='button'
+                  className='icon-button'
+                  onClick={() => rows.remove(fieldIndex, handleRemoveField)}
+                  title='Remove field'
+                  aria-label={`Remove field ${field.fieldName}`}
+                >
+                  <BiTrash />
+                </button>
+              </>
             )}
           </div>
         ))}
       </div>
+      <div ref={dtoRows.list}>
+        {dtos.map((dto, dtoIndex) => (
+          <DtoForm
+            key={dtoIndex}
+            id={`${index}-${dtoIndex}`}
+            entity={description}
+            dto={dto}
+            isOnly={dtos.length === 1}
+            problems={problems.dtos[dtoIndex]}
+            onChange={changes =>
+              updateDtos(
+                dtos.map(other =>
+                  other === dto ? { ...dto, ...changes } : other
+                )
+              )
+            }
+            onRemove={() =>
+              dtoRows.remove(dtoIndex, removed =>
+                updateDtos(dtos.filter((_, i) => i !== removed))
+              )
+            }
+          />
+        ))}
+      </div>
       <div className='domain-more'>
-        <Button id={`add-field-${index}`} onClick={handleEnter}>
-          <BiPlus /> Add field
-        </Button>
-        {get(values, 'controllersPerEntity') && (
+        <div>
+          <Button id={`add-field-${index}`} onClick={handleEnter}>
+            <BiPlus /> Add field
+          </Button>
+          {dtos.length < 2 && (
+            <Button
+              id={`add-dto-${index}`}
+              onClick={() => dtoRows.add(() => updateDtos(addDto(dtos)))}
+            >
+              <BiPlus /> Add DTO
+            </Button>
+          )}
+        </div>
+        {isPerEntity && (
           <ControllerOptions
             id={`${index}`}
+            isRestNeeded={isRestNeeded}
             isOn={key => !!description[key]}
             onChange={(controller, value) =>
               dispatchInitializr({
@@ -326,6 +416,12 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
           />
         )}
       </div>
+      {dtos.length > 0 && !hasController(description) && (
+        <p className='page-note domain-note'>
+          Controllers receive and return DTOs, and{' '}
+          {description.className || 'this entity'} has none yet.
+        </p>
+      )}
       {leftOut.length > 0 && (
         <p className='page-note domain-note'>
           The GraphQL API leaves out the {leftOut.length > 1 ? 'links' : 'link'}{' '}
@@ -335,7 +431,8 @@ function Entity({ description, index, problems, hidden, onRename, onRemove }) {
       )}
     </div>
   )
-}
+},
+isEqual)
 
 Entity.propTypes = {
   description: PropTypes.shape({
@@ -345,18 +442,27 @@ Entity.propTypes = {
         fieldName: PropTypes.string,
         classType: PropTypes.string,
         primaryKey: PropTypes.bool,
+        unique: PropTypes.bool,
       })
     ),
     generateRestController: PropTypes.bool,
     generateFrontendController: PropTypes.bool,
     generateGraphQlController: PropTypes.bool,
+    dtos: PropTypes.arrayOf(PropTypes.shape({ use: PropTypes.string })),
   }).isRequired,
   index: PropTypes.number.isRequired,
   problems: PropTypes.shape({
     name: PropTypes.string,
     fields: PropTypes.arrayOf(PropTypes.string),
+    dtos: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string })),
   }).isRequired,
+  leftOut: PropTypes.arrayOf(PropTypes.string).isRequired,
   hidden: PropTypes.bool.isRequired,
+  isPerEntity: PropTypes.bool.isRequired,
+  isDocument: PropTypes.bool.isRequired,
+  isRestNeeded: PropTypes.bool.isRequired,
+  latest: PropTypes.shape({ current: PropTypes.shape({}) }).isRequired,
+  dispatch: PropTypes.func.isRequired,
   onRename: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
 }
@@ -422,6 +528,16 @@ function DomainClassForm() {
     dispatchInitializr({ type: 'ADD_DOMAIN_CLASS' })
   }
 
+  const handleRename = useCallback(
+    name =>
+      setSearch(search =>
+        search.query.trim()
+          ? { ...search, renamed: [...search.renamed, name] }
+          : search
+      ),
+    []
+  )
+
   const problems = findProblems(values)
 
   const showProblem = () => {
@@ -457,6 +573,14 @@ function DomainClassForm() {
               />
             </div>
           )}
+          {entities.length > 0 && (
+            <SqlImport
+              id='upload-sql'
+              onImport={() => setSearch({ query: '', renamed: [] })}
+            >
+              Upload SQL
+            </SqlImport>
+          )}
           <Button
             id='add-domain-class'
             onClick={() => rows.add(handleAddDomainClass)}
@@ -471,6 +595,7 @@ function DomainClassForm() {
           <ControllerOptions
             id='all'
             options={isPerEntity ? [] : controllers}
+            isRestNeeded={entities.every(entity => needsRest(entity, values))}
             isOn={key => isForAll(entities, key)}
             onChange={(controller, value) =>
               dispatchInitializr({
@@ -528,24 +653,27 @@ function DomainClassForm() {
             Customers, orders, books: name them, and Bootcrane writes the
             tables, the classes and the API.
           </p>
-          <Button
-            id='start-example'
-            onClick={() =>
-              dispatchInitializr({
-                type: 'UPDATE',
-                payload: toEntities({
-                  cls: 'Author',
-                  relation: 'ONE_TO_MANY',
-                  third: true,
-                  rest: true,
-                  web: true,
-                  graphQl: false,
-                }),
-              })
-            }
-          >
-            Start with an example
-          </Button>
+          <div className='domain-starts'>
+            <Button
+              id='start-example'
+              onClick={() =>
+                dispatchInitializr({
+                  type: 'UPDATE',
+                  payload: toEntities({
+                    cls: 'Author',
+                    relation: 'ONE_TO_MANY',
+                    third: true,
+                    rest: true,
+                    web: true,
+                    graphQl: false,
+                  }),
+                })
+              }
+            >
+              Start with an example
+            </Button>
+            <SqlImport id='start-sql'>Upload your SQL schema</SqlImport>
+          </div>
         </div>
       )}
       <p className='page-note search-note' role='status'>
@@ -560,11 +688,15 @@ function DomainClassForm() {
             description={description}
             index={index}
             problems={problems.entities[index]}
+            leftOut={findLeftOut(description, values)}
             hidden={!isFound(description)}
-            onRename={name =>
-              text && setSearch({ query, renamed: [...renamed, name] })
-            }
-            onRemove={() => setRemoving(index)}
+            isPerEntity={isPerEntity}
+            isDocument={isInMongo(description, values)}
+            isRestNeeded={needsRest(description, values)}
+            latest={latest}
+            dispatch={dispatchInitializr}
+            onRename={handleRename}
+            onRemove={setRemoving}
           />
         ))}
       </div>

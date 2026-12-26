@@ -2,6 +2,7 @@ import PropTypes from 'prop-types'
 import React, { useContext, useState } from 'react'
 import get from 'lodash/get'
 
+import Chips from '../form/Chips'
 import Radio from '../form/Radio'
 import Row from './Row'
 import { InitializrContext } from '../../reducer/Initializr'
@@ -17,34 +18,6 @@ const scopes = [
   { key: 'ALL', text: 'All entities' },
   { key: 'EACH', text: 'Each entity' },
 ]
-
-// A box with an icon for every tool. More than one can be on.
-function ToolBoxes({ id, chosen, onChange }) {
-  return (
-    <div className='mcp-boxes' role='group' aria-labelledby={id}>
-      {operations.map(({ key, text, Icon }) => (
-        <label key={key} htmlFor={`${id}-${key}`} className='radio'>
-          <input
-            type='checkbox'
-            id={`${id}-${key}`}
-            checked={chosen.includes(key)}
-            onChange={({ target }) => onChange(key, target.checked)}
-          />
-          <span className='radio-content'>
-            <Icon size={18} />
-            {text}
-          </span>
-        </label>
-      ))}
-    </div>
-  )
-}
-
-ToolBoxes.propTypes = {
-  id: PropTypes.string.isRequired,
-  chosen: PropTypes.arrayOf(PropTypes.string).isRequired,
-  onChange: PropTypes.func.isRequired,
-}
 
 // What an assistant can do with the entities: the same with all of them, or
 // something else with each. The chat follows what is chosen here.
@@ -97,8 +70,10 @@ export default function McpToolPicker({
       </Row>
       {scope === 'ALL' ? (
         <Row id='mcp-tools' text='Tools'>
-          <ToolBoxes
-            id='mcp-tools'
+          <Chips
+            className='mcp-boxes'
+            labelledBy='mcp-tools'
+            options={operations}
             chosen={shared}
             onChange={(key, isOn) => {
               setForAll(toggle(shared, key, isOn))
@@ -148,8 +123,10 @@ export default function McpToolPicker({
                   <small>{describeTools(entity)}</small>
                 </button>
                 {index === open && (
-                  <ToolBoxes
-                    id={`mcp-${index}`}
+                  <Chips
+                    className='mcp-boxes'
+                    labelledBy={`mcp-${index}`}
+                    options={operations}
                     chosen={getOperations(entity)}
                     onChange={(key, isOn) => {
                       dispatch({

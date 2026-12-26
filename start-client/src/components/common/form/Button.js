@@ -3,6 +3,7 @@ import React from 'react'
 
 function Button({
   id,
+  title,
   onClick,
   children,
   variant,
@@ -19,6 +20,7 @@ function Button({
       type='button'
       ref={refButton}
       id={id}
+      title={title}
       disabled={disabled}
       onClick={event => {
         if (onClick) {
@@ -35,6 +37,7 @@ function Button({
 }
 
 Button.defaultProps = {
+  title: undefined,
   onClick: null,
   children: null,
   variant: '',
@@ -46,6 +49,7 @@ Button.defaultProps = {
 
 Button.propTypes = {
   id: PropTypes.string.isRequired,
+  title: PropTypes.string,
   variant: PropTypes.string,
   hotkey: PropTypes.string,
   onClick: PropTypes.func,

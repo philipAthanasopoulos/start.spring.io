@@ -6,8 +6,15 @@ import without from 'lodash/without'
 import React, { useReducer } from 'react'
 
 import { controllers, isForAll, isMixed } from '../common/builder/controllers'
-import { caches, getCache } from '../common/builder/databases'
+import {
+  caches,
+  getCache,
+  hasMongo,
+  mongodb,
+  withoutUnusedSql,
+} from '../common/builder/databases'
 import { isToolsMixed, mcpServer } from '../common/builder/mcpTools'
+import { getFrontend, hasPages } from '../common/frontend/frontend'
 import { getShareUrl, parseParams } from '../utils/ApiUtils'
 import { findKey } from '../utils/PrimaryKey'
 
@@ -73,6 +80,7 @@ const getJsonItem = key => {
 // Whether there is work in this browser that an example would replace.
 export const hasSavedWork = () =>
   !!localStorage.getItem('database') ||
+  localStorage.getItem('mongodb') === 'true' ||
   (getJsonItem('domainClassDescriptions') || []).some(
     ({ className, fields }) =>
       className ||
@@ -124,6 +132,7 @@ const getPersistedOrDefault = json => {
       ...(localStorage.getItem('database')
         ? [localStorage.getItem('database'), 'data-jpa']
         : []),
+      ...(localStorage.getItem('mongodb') === 'true' ? [mongodb.key] : []),
       ...(localStorage.getItem('mcpServer') === 'true' ? [mcpServer] : []),
       ...caches
         .map(({ key }) => key)
@@ -132,10 +141,17 @@ const getPersistedOrDefault = json => {
     database: localStorage.getItem('database'),
     transactional: localStorage.getItem('transactional') === 'true',
     locking: localStorage.getItem('locking') || 'NONE',
+    idStrategy: localStorage.getItem('idStrategy') || 'AUTO',
     cloud: localStorage.getItem('cloud') || 'NONE',
     databaseVersion: localStorage.getItem('databaseVersion') || '',
+    mongodbVersion: localStorage.getItem('mongodbVersion') || '',
+    webServer: localStorage.getItem('webServer') || 'TOMCAT',
     architecture: localStorage.getItem('architecture') || 'LAYERED',
     packageStructure: localStorage.getItem('packageStructure') || 'BY_LAYER',
+    frontend: localStorage.getItem('frontend') || 'NONE',
+    cssLibrary: localStorage.getItem('cssLibrary') || 'TAILWIND',
+    palette: getJsonItem('palette') || [],
+    logo: localStorage.getItem('logo') || '',
     useLombok: localStorage.getItem('useLombok') === 'true',
   }
   // Entities that were saved before there was a choice for all can differ.
@@ -154,13 +170,49 @@ const getPersistedOrDefault = json => {
   return values
 }
 
+const web = controllers.find(({ key }) => key === 'generateFrontendController')
+
+// What new entities get, because all the others have it
+const getShared = values => {
+  const entities = get(values, 'domainClassDescriptions', [])
+  return {
+    ...Object.fromEntries(
+      controllers.map(({ key }) => [key, isForAll(entities, key)])
+    ),
+    // The first one gets pages if they were chosen before.
+    ...(entities.length === 0 && {
+      [web.key]: getFrontend(values) !== 'NONE',
+    }),
+    mcpOperations: isToolsMixed(entities)
+      ? undefined
+      : get(entities, '0.mcpOperations'),
+    useLombok: get(values, 'useLombok'),
+    // Otherwise a new one would bring back an SQL database that is off.
+    database:
+      hasMongo(values) && isForAll(entities, 'database')
+        ? 'MONGODB'
+        : undefined,
+  }
+}
+
 const persist = values => {
-  if (get(values, 'project')) {
-    localStorage.setItem('project', get(values, 'project'))
-  }
-  if (get(values, 'language')) {
-    localStorage.setItem('language', get(values, 'language'))
-  }
+  ;[
+    'project',
+    'language',
+    'database',
+    'databaseVersion',
+    'mongodbVersion',
+    'locking',
+    'idStrategy',
+    'cloud',
+    'webServer',
+    'architecture',
+    'packageStructure',
+    'frontend',
+    'cssLibrary',
+  ].forEach(key => {
+    if (get(values, key)) localStorage.setItem(key, get(values, key))
+  })
   if (get(values, 'meta.packaging')) {
     localStorage.setItem('packaging', get(values, 'meta.packaging'))
   }
@@ -179,9 +231,6 @@ const persist = values => {
       JSON.stringify(get(values, 'associationDescriptions'))
     )
   }
-  if (get(values, 'database')) {
-    localStorage.setItem('database', get(values, 'database'))
-  }
   if (get(values, 'useLombok') !== undefined) {
     localStorage.setItem('useLombok', get(values, 'useLombok'))
   }
@@ -194,22 +243,16 @@ const persist = values => {
   if (get(values, 'transactional') !== undefined) {
     localStorage.setItem('transactional', get(values, 'transactional'))
   }
-  if (get(values, 'locking')) {
-    localStorage.setItem('locking', get(values, 'locking'))
+  if (get(values, 'palette')) {
+    localStorage.setItem('palette', JSON.stringify(get(values, 'palette')))
   }
-  if (get(values, 'cloud')) {
-    localStorage.setItem('cloud', get(values, 'cloud'))
-  }
-  if (get(values, 'databaseVersion')) {
-    localStorage.setItem('databaseVersion', get(values, 'databaseVersion'))
-  }
-  if (get(values, 'architecture')) {
-    localStorage.setItem('architecture', get(values, 'architecture'))
-  }
-  if (get(values, 'packageStructure')) {
-    localStorage.setItem('packageStructure', get(values, 'packageStructure'))
+  try {
+    localStorage.setItem('logo', get(values, 'logo', ''))
+  } catch (e) {
+    // There is no room for it, so it is only there until the page is closed.
   }
   localStorage.setItem('caching', get(getCache(values), 'key', ''))
+  localStorage.setItem('mongodb', hasMongo(values))
   localStorage.setItem(
     'mcpServer',
     get(values, 'dependencies', []).includes(mcpServer)
@@ -219,21 +262,36 @@ const persist = values => {
 const withoutCaches = dependencies =>
   dependencies.filter(id => !caches.some(({ key }) => key === id))
 
-// For the entity at the index, or without one for all of them.
-const setController = (values, { key, dependency }, value, index) => {
-  const entities = get(values, 'domainClassDescriptions', []).map((entity, i) =>
-    index === undefined || i === index ? { ...entity, [key]: value } : entity
-  )
+// What a controller needs. Only the pages of Thymeleaf need Thymeleaf.
+const setDependency = (values, { key, dependency }) => {
+  const isUsed =
+    key === web.key
+      ? getFrontend(values) === 'THYMELEAF'
+      : values.domainClassDescriptions.some(entity => entity[key])
   const dependencies = get(values, 'dependencies', [])
   return {
     ...values,
-    domainClassDescriptions: entities,
     dependencies:
-      dependency && entities.some(entity => entity[key])
+      dependency && isUsed
         ? union(dependencies, [dependency])
         : without(dependencies, dependency),
   }
 }
+
+// For the entity at the index, or without one for all of them.
+const setController = (values, controller, value, index) =>
+  setDependency(
+    {
+      ...values,
+      domainClassDescriptions: get(values, 'domainClassDescriptions', []).map(
+        (entity, i) =>
+          index === undefined || i === index
+            ? { ...entity, [controller.key]: value }
+            : entity
+      ),
+    },
+    controller
+  )
 
 export function reducer(state, action) {
   switch (action.type) {
@@ -303,7 +361,8 @@ export function reducer(state, action) {
     case 'ADD_DEPENDENCY': {
       const dependency = get(action, 'payload.id')
       const values = { ...get(state, 'values') }
-      values.dependencies = [...get(values, 'dependencies'), dependency]
+      // It can be there already, but not in use.
+      values.dependencies = union(get(values, 'dependencies'), [dependency])
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
     }
@@ -331,18 +390,34 @@ export function reducer(state, action) {
             primaryKey: true,
           },
         ],
-        // What all the others have
-        ...Object.fromEntries(
-          controllers.map(({ key }) => [key, isForAll(entities, key)])
-        ),
-        mcpOperations: isToolsMixed(entities)
-          ? undefined
-          : get(entities, '0.mcpOperations'),
-        useLombok: values.useLombok,
+        ...getShared(values),
       }
       values.domainClassDescriptions = [...entities, newDomainClass]
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
+    }
+    case 'IMPORT_ENTITIES': {
+      const { domainClassDescriptions, associationDescriptions } = get(
+        action,
+        'payload'
+      )
+      const { values: old } = state
+      const values = {
+        ...old,
+        domainClassDescriptions: domainClassDescriptions.map(entity => ({
+          ...entity,
+          ...getShared(old),
+        })),
+        associationDescriptions,
+      }
+      persist(values)
+      const imported = { ...state, values, share: getShareUrl(values) }
+      return get(old, 'domainClassDescriptions', []).length > 0
+        ? imported
+        : reducer(imported, {
+            type: 'SET_CONTROLLER',
+            payload: { controller: controllers[0], value: true },
+          })
     }
     case 'REMOVE_DOMAIN_CLASS': {
       const index = get(action, 'payload.index')
@@ -459,6 +534,19 @@ export function reducer(state, action) {
       const values = setController(state.values, controller, value, index)
       persist(values)
       return { ...state, values, share: getShareUrl(values) }
+    }
+    case 'SET_FRONTEND': {
+      const { frontend } = get(action, 'payload')
+      const isOn = frontend !== 'NONE'
+      const values = { ...state.values, frontend }
+      const entities = get(values, 'domainClassDescriptions', [])
+      // Who has pages stays the same, unless nobody would have them.
+      const changed =
+        entities.some(hasPages) === isOn
+          ? setDependency(values, web)
+          : setController(values, web, isOn)
+      persist(changed)
+      return { ...state, values: changed, share: getShareUrl(changed) }
     }
     case 'SET_CONTROLLERS_PER_ENTITY': {
       const { value } = get(action, 'payload')
@@ -577,8 +665,9 @@ export const InitializrContext = React.createContext({
 
 export function InitializrProvider({ children = null }) {
   const [state, dispatch] = useReducer(reducer, { ...defaultInitializrContext })
+  const values = withoutUnusedSql(state.values)
   return (
-    <InitializrContext.Provider value={{ ...state, dispatch }}>
+    <InitializrContext.Provider value={{ ...state, values, dispatch }}>
       {children}
     </InitializrContext.Provider>
   )

@@ -349,12 +349,22 @@ button.home-link {
   }
 
   .box-option .radio-content {
-    height: 104px;
+    height: 90px;
     font-size: 13px;
 
     svg {
       width: 32px;
       height: 32px;
+    }
+  }
+
+  // MongoDB has a row of its own.
+  .box-option:last-child {
+    grid-column: 1 / -1;
+
+    .radio-content {
+      flex-direction: row;
+      height: 60px;
     }
   }
 }
@@ -900,7 +910,26 @@ button.home-link {
   }
 }
 
+// Tables that become classes
+
+.home-import {
+  // The builder's icons, bright enough for the table.
+  .box-option svg {
+    filter: brightness(1.6);
+  }
+
+  .home-link {
+    display: inline-block;
+    margin-top: 16px;
+  }
+
+  .fold:nth-child(2) .uml-row {
+    padding-left: 24px;
+  }
+}
+
 @media (min-width: 1201px) {
+  .home-import,
   .home-saves {
     // The other way round from the diagram, on the same creases
     grid-template-columns: 1fr var(--panel);
@@ -1490,6 +1519,10 @@ button.home-link {
         clip-path: polygon(50% 0, 100% 100%, 0 100%);
       }
     }
+  }
+
+  .home-import .fold:nth-child(2) .fold-face {
+    padding-top: 28px;
   }
 
   .uml-class {

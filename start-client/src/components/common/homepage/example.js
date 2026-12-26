@@ -22,7 +22,15 @@ export const toNames = typed => {
 
 // The classes on the landing page, as the builder keeps them. A class that was
 // renamed to one of the others takes its place.
-export const toEntities = ({ cls, relation, third, rest, web, graphQl }) => {
+export const toEntities = ({
+  cls,
+  relation,
+  third,
+  rest,
+  web,
+  graphQl,
+  hasDtos,
+}) => {
   const make = (className, ...names) => ({
     className,
     fields: [
@@ -32,6 +40,7 @@ export const toEntities = ({ cls, relation, third, rest, web, graphQl }) => {
     generateRestController: rest,
     generateFrontendController: web,
     generateGraphQlController: graphQl,
+    dtos: hasDtos ? [{ use: 'BOTH' }] : undefined,
   })
   const link = (firstClassName, assotiationType, secondClassName) => ({
     firstClassName,
@@ -55,26 +64,48 @@ export const toEntities = ({ cls, relation, third, rest, web, graphQl }) => {
 }
 
 // What a link adds to the class at each of its ends, as the generator writes it.
-export const toLinkCode = (first, relation, second, rest) => {
+export const toLinkCode = (first, relation, second, rest, isMongo) => {
   const [from, to] = kinds[relation]
   const word = count => (count === '*' ? 'Many' : 'One')
+  // For the end with the key, and for the other one, which looks for its `field`
+  const annotate = {
+    jpa: (field, other, mine, theirs) => {
+      const kind = `«@${word(mine)}To${word(theirs)}»`
+      return [
+        theirs === '1'
+          ? `${kind}\n@JoinColumn(name = "«${toColumn(other.field)}»_id")`
+          : kind,
+        `${kind}(mappedBy = "«${field}»")`,
+      ]
+    },
+    // In short lines, so they do not break halfway a word
+    mongo: (field, other, mine, theirs) => [
+      mine === '1' && theirs === '1'
+        ? '@Indexed(unique = true,\n    sparse = true)\n«@DocumentReference»'
+        : '«@DocumentReference»',
+      `@ReadOnlyProperty
+«@DocumentReference»(
+    lookup = "{ '«${field}»' :
+        ?#{#self._id} }",
+    lazy = true)`,
+    ],
+  }
   const write = (own, other, mine, theirs, isOwner) => {
-    const column =
-      theirs === '1'
-        ? `\n@JoinColumn(name = "«${toColumn(other.field)}»_id")`
-        : ''
-    const field = mine === '*' ? own.fields : own.field
+    const [owner, inverse] = annotate[isMongo ? 'mongo' : 'jpa'](
+      mine === '*' ? own.fields : own.field,
+      other,
+      mine,
+      theirs
+    )
     // Without it, the two classes would be written inside each other as JSON.
     const ignore = rest ? '\n@JsonIgnore' : ''
-    return `«@${word(mine)}To${word(theirs)}»${
-      isOwner ? column : `(mappedBy = "«${field}»")${ignore}`
-    }\nprivate ${
+    return `${isOwner ? owner : inverse + ignore}\nprivate ${
       theirs === '*'
         ? `List<«${other.cls}»> «${other.fields}»`
         : `«${other.cls}» «${other.field}»`
     };`
   }
-  // The foreign key is at the "many", or else in the first class.
+  // The key is at the "many", or else in the first class.
   const isFirst = relation !== 'ONE_TO_MANY'
   return [
     write(first, second, from, to, isFirst),
@@ -113,15 +144,13 @@ type «${cls}» {
 const sqlTypes = { bigint: 'bigint', varchar: 'varchar(255)' }
 const oracleTypes = { bigint: 'number(19,0)', varchar: 'varchar2(255 char)' }
 
-// The tables that the project makes for these classes when it first starts.
-export const toSql = (
+const draw = (
   { domainClassDescriptions, associationDescriptions },
-  database,
-  hasVersion
+  hasVersion,
+  isDocument
 ) => {
-  const types = database === 'oracle' ? oracleTypes : sqlTypes
   const names = domainClassDescriptions.map(({ className }) => className)
-  const { tables } = toTables(
+  return toTables(
     domainClassDescriptions.map(({ className, fields }) => ({
       name: className,
       fields: [
@@ -131,22 +160,41 @@ export const toSql = (
         ]),
         ...(hasVersion ? [['version', 'Long']] : []),
       ],
+      isDocument,
     })),
     associationDescriptions.map(link => ({
       from: names.indexOf(link.firstClassName),
       to: names.indexOf(link.secondClassName),
       kind: kinds[link.assotiationType],
     }))
-  )
-  const write = ({ name, type, key }) =>
-    `  ${key === 'FK' ? `«${name}»` : name} ${types[type]}${
-      key === 'PK' ? ' primary key' : ''
+  ).tables
+}
+
+const mark = ({ name, key }) => (key === 'FK' ? `«${name}»` : name)
+
+// The tables that the project makes for these classes when it first starts.
+export const toSql = (example, database, hasVersion) => {
+  const types = database === 'oracle' ? oracleTypes : sqlTypes
+  const write = column =>
+    `  ${mark(column)} ${types[column.type]}${
+      column.key === 'PK' ? ' primary key' : ''
     }`
 
-  return tables
+  return draw(example, hasVersion, false)
     .map(
       ({ name, columns }) =>
         `create table «${name}» (\n${columns.map(write).join(',\n')}\n);`
     )
     .join('\n')
 }
+
+// The same for MongoDB
+export const toCollections = (example, hasVersion) =>
+  draw(example, hasVersion, true)
+    .map(
+      ({ name, columns }) =>
+        `«${name}»: {\n${columns
+          .map(column => `  ${mark(column)}: ${column.type}`)
+          .join(',\n')}\n}`
+    )
+    .join('\n')

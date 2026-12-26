@@ -7,16 +7,19 @@ import { Button } from '../form'
 export default function ConfirmDialog({
   title,
   text,
+  children,
   action,
+  cancel,
+  isDanger,
   onConfirm,
   onClose,
 }) {
   const dialog = useRef(null)
-  const keep = useRef(null)
+  const first = useRef(null)
 
   useEffect(() => {
     if (!dialog.current.open) dialog.current.showModal()
-    keep.current.focus()
+    first.current.focus()
   }, [])
 
   return (
@@ -29,10 +32,13 @@ export default function ConfirmDialog({
     >
       <h2 id='confirm-title'>{title}</h2>
       <p id='confirm-text'>{text}</p>
+      {children}
       <div className='confirm-actions'>
         <Button
           id='confirm-action'
-          className='danger'
+          className={isDanger ? 'danger' : ''}
+          variant={isDanger ? '' : 'primary'}
+          refButton={isDanger ? null : first}
           onClick={() => {
             dialog.current.close()
             onConfirm()
@@ -42,20 +48,29 @@ export default function ConfirmDialog({
         </Button>
         <Button
           id='confirm-keep'
-          refButton={keep}
+          refButton={isDanger ? first : null}
           onClick={() => dialog.current.close()}
         >
-          Keep it
+          {cancel}
         </Button>
       </div>
     </dialog>
   )
 }
 
+ConfirmDialog.defaultProps = {
+  children: null,
+  cancel: 'Keep it',
+  isDanger: true,
+}
+
 ConfirmDialog.propTypes = {
   title: PropTypes.string.isRequired,
   text: PropTypes.string.isRequired,
+  children: PropTypes.node,
   action: PropTypes.string.isRequired,
+  cancel: PropTypes.string,
+  isDanger: PropTypes.bool,
   onConfirm: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
 }

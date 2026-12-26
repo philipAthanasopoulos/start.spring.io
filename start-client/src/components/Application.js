@@ -23,6 +23,7 @@ import InfrastructureForm from './common/builder/InfrastructureForm'
 import DomainClassForm from './common/builder/DomainClassForm'
 import AssociationDescriptionsForm from './common/builder/AssociationDescriptionsForm'
 import Actions from './common/builder/Actions'
+import FrontendForm from './common/frontend/FrontendForm'
 import McpServerForm from './common/builder/McpServerForm'
 
 const Explore = lazy(() => import('./common/explore/Explore'))
@@ -166,6 +167,7 @@ export default function Application() {
                 <Diagram />
               </Suspense>
             )}
+            {activeTab === 'frontend' && <FrontendForm />}
             {activeTab === 'mcp' && <McpServerForm />}
           </Form>
         )}

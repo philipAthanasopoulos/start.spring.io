@@ -1,8 +1,9 @@
 import PropTypes from 'prop-types'
-import React, { useEffect, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 
 import McpChat from './McpChat'
 import getTools from './mcpTools'
+import { InitializrContext } from '../../reducer/Initializr'
 import { isStill } from '../../utils/Rows'
 
 // A chat that uses the tools of an entity. For another entity or other tools,
@@ -14,9 +15,10 @@ export default function McpPreview({
   onAsk,
   onEnd,
 }) {
+  const { values } = useContext(InitializrContext)
   const [asked, setAsked] = useState([first])
   const [step, setStep] = useState(isStill() ? 2 : 0)
-  const tools = getTools(entity)
+  const tools = getTools(entity, values)
 
   useEffect(() => {
     if (step === 2) return undefined

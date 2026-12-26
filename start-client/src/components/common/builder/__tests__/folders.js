@@ -70,6 +70,48 @@ describe('getStructure', () => {
     ])
   })
 
+  it('should only have the REST controller for pages in the browser', () => {
+    const [folder] = getStructure({ ...values, frontend: 'VUE' })
+    expect(plain([folder])).toEqual([
+      ['controllers/api', 'orderItemController.java'],
+    ])
+  })
+
+  it('should have the DTOs with their names', () => {
+    const domainClassDescriptions = [
+      {
+        ...author,
+        dtos: [{ use: 'RETURNED' }, { use: 'RECEIVED', name: 'A' }],
+      },
+    ]
+    const structure = getStructure({ ...values, domainClassDescriptions })
+    expect(structure.map(({ name }) => name)).toEqual([
+      'controllers/api',
+      'domain',
+      'dtos',
+      'repositories',
+      'services',
+    ])
+    expect(structure[2].items).toEqual(['«A».java', '«Author»Response.java'])
+    expect(
+      plain(
+        getStructure({
+          domainClassDescriptions: [{ ...author, dtos: [{ use: 'BOTH' }] }],
+          packageStructure: 'BY_ENTITY',
+        })
+      )
+    ).toEqual([
+      [
+        'author',
+        'Author.java',
+        'AuthorController.java',
+        'AuthorDto.java',
+        'AuthorRepository.java',
+        'AuthorService.java',
+      ],
+    ])
+  })
+
   it('should have an example without entities', () => {
     expect(plain(getStructure({ packageStructure: 'BY_ENTITY' }))).toEqual([
       [

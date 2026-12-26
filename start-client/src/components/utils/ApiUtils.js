@@ -6,9 +6,17 @@ import Extend from '../../Extend.json'
 import {
   getCloud,
   getDatabaseVersion,
+  getIdStrategy,
   getLocking,
+  getMongodbVersion,
   hasSql,
+  isInMongo,
+  isMongoAlone,
+  withoutUnusedSql,
 } from '../common/builder/databases'
+import { getDtoFields } from '../common/builder/dtos'
+import { getFrontend, needsRest, toRequest } from '../common/frontend/frontend'
+import { getLinks } from '../common/builder/links'
 import { isInRange, parseReleases, parseVersion } from './Version'
 
 const PROPERTIES_MAPPING_URL = {
@@ -57,13 +65,10 @@ export const getShareUrl = values => {
       set(props, key, value)
     }
   })
-  let params = `${querystring.stringify(props)}`
-  if (get(values, 'dependencies', []).length > 0) {
-    params = `${params}&dependencies=${get(values, 'dependencies').join(',')}`
-  } else {
-    params = `${params}&dependencies=`
-  }
-  return params
+  const { dependencies = [] } = withoutUnusedSql(values)
+  return `${querystring.stringify(props)}&dependencies=${dependencies.join(
+    ','
+  )}`
 }
 
 export const isValidParams = params => {
@@ -275,8 +280,6 @@ export const isValidDependency = function isValidDependency(boot, dependency) {
 
 export const getProject = function getProject(values, config) {
   return new Promise((resolve, reject) => {
-    const entities = get(values, 'domainClassDescriptions', [])
-    const classNames = entities.map(({ className }) => className)
     // What has no value is left out here, and gets the defaults of the API.
     const project = {
       type: get(values, 'project'),
@@ -299,22 +302,27 @@ export const getProject = function getProject(values, config) {
             !dependency || isValidDependency(get(values, 'boot'), dependency)
           )
         }),
+        ...(getFrontend(values) === 'THYMELEAF' ? ['thymeleaf'] : []),
         // Every project gets these.
-        'thymeleaf',
         'web',
         'lombok',
-        'jpa',
+        // MongoDB only has all entities without it.
+        ...(isMongoAlone(values) ? [] : ['jpa']),
       ],
       transactional:
         hasSql(get(values, 'dependencies', [])) &&
         !!get(values, 'transactional'),
       locking: getLocking(values),
+      idStrategy: getIdStrategy(values),
       cloud: getCloud(values),
       databaseVersion: getDatabaseVersion(values),
+      mongodbVersion: getMongodbVersion(values),
+      webServer: get(values, 'webServer'),
       architecture: get(values, 'architecture'),
       packageStructure: get(values, 'packageStructure'),
+      ...toRequest(values),
       // The API refuses blank rows.
-      domainClassDescriptions: entities
+      domainClassDescriptions: get(values, 'domainClassDescriptions', [])
         .filter(
           ({ className, fields }) =>
             className ||
@@ -323,22 +331,21 @@ export const getProject = function getProject(values, config) {
         .map(entity => ({
           ...entity,
           fields: entity.fields.filter(({ fieldName }) => fieldName),
+          ...(needsRest(entity, values) && { generateRestController: true }),
+          database: isInMongo(entity, values) ? 'MONGODB' : undefined,
+          dtos: entity.dtos?.map(dto => ({
+            ...dto,
+            fields: getDtoFields(entity, dto, values),
+          })),
         })),
       // The API refuses unfinished ones.
-      associationDescriptions: get(values, 'associationDescriptions', [])
-        .filter(
-          ({ firstClassName, assotiationType, secondClassName }) =>
-            firstClassName &&
-            secondClassName &&
-            assotiationType &&
-            classNames.includes(firstClassName) &&
-            classNames.includes(secondClassName)
-        )
-        .map(({ firstClassName, assotiationType, secondClassName }) => ({
+      associationDescriptions: getLinks(values).map(
+        ({ firstClassName, assotiationType, secondClassName }) => ({
           firstClassName,
           associationType: assotiationType,
           secondClassName,
-        })),
+        })
+      ),
     }
 
     fetch(`${process.env.REACT_APP_API_URL}/projects`, {

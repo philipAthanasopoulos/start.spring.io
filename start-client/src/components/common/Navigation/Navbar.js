@@ -1,7 +1,7 @@
 import React, { useContext, useLayoutEffect, useRef } from 'react'
 import { BsDiagram2Fill } from 'react-icons/bs'
 import { FaServer, FaShapes } from 'react-icons/fa6'
-import { LuOrigami } from 'react-icons/lu'
+import { LuAppWindow, LuOrigami } from 'react-icons/lu'
 import { VscMcp } from 'react-icons/vsc'
 import { Link } from 'react-router'
 import { Logo } from '../layout'
@@ -15,6 +15,7 @@ const tabs = [
   { key: 'infrastructure', text: 'Infrastructure', Icon: FaServer },
   { key: 'entities', text: 'Entities', Icon: FaShapes },
   { key: 'diagram', text: 'Diagram', Icon: BsDiagram2Fill, badge: 'New' },
+  { key: 'frontend', text: 'Frontend', Icon: LuAppWindow, badge: 'New' },
   { key: 'mcp', text: 'MCP server', Icon: VscMcp, badge: 'New' },
 ]
 

@@ -4,9 +4,24 @@ import plural from '../UmlGraph/plural'
 import { separate } from '../UmlGraph/tables'
 import { findKey, isGenerated } from '../../utils/PrimaryKey'
 import { hasController } from './controllers'
+import { isInMongo } from './databases'
+import { findDto, getDtoFields } from './dtos'
+import { getLinkKey, getLinks } from './links'
 
 // The dependency that gives a project its MCP server.
 export const mcpServer = 'spring-ai-mcp-server'
+
+// Shown as long as there is none of your own
+export const exampleEntity = {
+  className: 'Book',
+  fields: [
+    { fieldName: 'id', classType: 'java.lang.Long' },
+    { fieldName: 'title', classType: 'java.lang.String' },
+    { fieldName: 'price', classType: 'java.math.BigDecimal' },
+    { fieldName: 'publishedOn', classType: 'java.time.LocalDate' },
+  ],
+  generateRestController: true,
+}
 
 // 'OrderItem' reads as 'order item'.
 const words = name => separate(name, ' ')
@@ -19,6 +34,9 @@ const texts = [
   [/^last_?name$/i, ['Lovelace', 'Turing', 'Hopper', 'Austen']],
   [/isbn/i, [1, 2, 3, 4].map(end => `978000000000${end}`)],
   [/mail/i, ['ada', 'alan', 'grace', 'jane'].map(who => `${who}@example.com`)],
+  [/phone/i, ['555 0101', '555 0142', '555 0163', '555 0178']],
+  [/^city$/i, ['Athens', 'Lisbon', 'Oslo', 'Vienna']],
+  [/^country$/i, ['Greece', 'Portugal', 'Norway', 'Austria']],
 ]
 
 const books = ['Emma', 'Dune', 'Ulysses', 'Persuasion']
@@ -99,31 +117,62 @@ export const describeTools = entity => {
 export const hasTools = entity =>
   hasController(entity) && getOperations(entity).length > 0
 
+// The keys of the records that this one is linked to
+const getLinkKeys = ({ className }, values) =>
+  getLinks(values)
+    .map(getLinkKey)
+    .filter(({ owner }) => owner === className)
+    .map(({ target, name }) => ({
+      fieldName: name,
+      classType: findKey(
+        values.domainClassDescriptions.find(other => other.className === target)
+          .fields
+      )?.classType,
+    }))
+    .filter(({ classType }) => classType)
+
+const getId = fields => findKey(fields) || fields[0]
+
+// What the project receives or returns, with the key. Without a DTO that is
+// every field.
+export const getPayload = (entity, use, values) => {
+  const fields = getNamedFields(entity)
+  const dto = findDto(entity, use)
+  if (!dto) return fields
+  const names = getDtoFields(entity, dto, values)
+  return [...fields, ...getLinkKeys(entity, values)].filter(field =>
+    names.includes(field.fieldName)
+  )
+}
+
+// What a field has in one of four records
+export const getExample = ({ className, fields }, field, row) =>
+  field.fieldName === getId(fields).fieldName &&
+  /\.(Integer|Long|Short|Byte|BigInteger)$/.test(field.classType)
+    ? `${row + 1}`
+    : getSample(className, field, row)
+
 // The tools have the names that the API writes in the project. What is asked
 // and answered is an example.
-export default function getTools(entity) {
+export default function getTools(entity, values = {}) {
   const { className } = entity
   const name = separate(className, '-')
   const item = words(className)
-  const fields = getNamedFields(entity)
-  const id = findKey(fields) || fields[0]
-  const others = fields.filter(field => field !== id)
+  const id = getId(getNamedFields(entity))
+  const [sent, returned] = ['RECEIVED', 'RETURNED'].map(use =>
+    getPayload(entity, use, values).filter(field => field !== id)
+  )
 
-  const getRow = row => [
-    [
-      id.fieldName,
-      /^(Integer|Long|Short|Byte|BigInteger)$/.test(
-        id.classType.split('.').pop()
-      )
-        ? `${row + 1}`
-        : getSample(className, id, row),
-    ],
-    ...others.map(field => [field.fieldName, getSample(className, field, row)]),
+  const getValue = (field, row) => [
+    field.fieldName,
+    getExample(entity, field, row),
   ]
+  const getRow = row => [id, ...returned].map(field => getValue(field, row))
   const one = getRow(1)
   const [, idValue] = one[0]
-  const [newId, ...added] = getRow(3)
-  const text = others.findIndex(({ classType }) => /String$/.test(classType))
+  const newId = getValue(id, 3)
+  const added = sent.map(field => getValue(field, 3))
+  const text = sent.findIndex(({ classType }) => /String$/.test(classType))
   // What the update changes
   const [changed, value] = added[Math.max(text, 0)] || []
 
@@ -154,9 +203,16 @@ export default function getTools(entity) {
           : `Add a new ${item} with ${words(added[text][0])} “${
               added[text][1]
             }”`,
-      values: isGenerated(id) ? added : [newId, ...added],
+      values: isGenerated(id, isInMongo(entity, values))
+        ? added
+        : [newId, ...added],
       reply: `Done. The new ${item} is saved.`,
-      rows: [[newId, ...added]],
+      rows: [
+        getRow(3).filter(
+          ([field]) =>
+            field === id.fieldName || added.some(([other]) => other === field)
+        ),
+      ],
     },
     {
       operation: 'UPDATE',

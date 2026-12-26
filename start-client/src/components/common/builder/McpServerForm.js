@@ -11,21 +11,15 @@ import { AppContext } from '../../reducer/App'
 import { CopyButton } from './ConnectionPreview'
 import { InitializrContext } from '../../reducer/Initializr'
 import { hasController } from './controllers'
-import { getNamedFields, getOperations, hasTools, mcpServer } from './mcpTools'
+import {
+  exampleEntity,
+  getNamedFields,
+  getOperations,
+  hasTools,
+  mcpServer,
+} from './mcpTools'
 
-const example = {
-  index: -1,
-  entity: {
-    className: 'Book',
-    fields: [
-      { fieldName: 'id', classType: 'java.lang.Long' },
-      { fieldName: 'title', classType: 'java.lang.String' },
-      { fieldName: 'price', classType: 'java.math.BigDecimal' },
-      { fieldName: 'publishedOn', classType: 'java.time.LocalDate' },
-    ],
-    generateRestController: true,
-  },
-}
+const example = { index: -1, entity: exampleEntity }
 
 function McpServerForm() {
   const { values, dispatch } = useContext(InitializrContext)

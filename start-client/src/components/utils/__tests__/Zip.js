@@ -38,8 +38,6 @@ describe('getLanguage', () => {
   })
   it('should not return the extention', () => {
     expect(getLanguage('index.php')).toBe(null)
-    expect(getLanguage('index.html')).toBe(null)
-    expect(getLanguage('index.css')).toBe(null)
     expect(getLanguage('index.scss')).toBe(null)
     expect(getLanguage('mvnw')).toBe(null)
     expect(getLanguage('command.cmd')).toBe(null)
@@ -150,8 +148,15 @@ describe('isOfEntity', () => {
       'mcpServices/OrderMcpService.java',
       'orderitem/OrderItemRepository.java',
       'apollo-client/order.js',
-      'templates/orderitem/list.html',
+      'src/main/resources/templates/orderitem/list.html',
+      'frontend/src/pages/orderitem/OrderItemList.jsx',
+      'frontend/src/pages/order/OrderForm.vue',
     ].forEach(file => expect(isOf(names, file)).toBe(true))
+  })
+
+  it('should find the whole name of a DTO', () => {
+    const [match] = 'OrderDto.java'.match(matchEntity(['Order', 'OrderDto']))
+    expect(match).toBe('OrderDto')
   })
 
   it('should leave out what is in every project', () => {
@@ -161,6 +166,8 @@ describe('isOfEntity', () => {
       [['GraphQl'], 'config/GraphQlScalars.java'],
       [['Config'], 'config/CacheRegionFactory.java'],
       [['Order'], 'domain/Customer.java'],
+      [['Layout'], 'src/main/resources/templates/layout.html'],
+      [['Pages'], 'frontend/src/pages/Home.jsx'],
       [['a.*'], 'domain/Author.java'],
       [[], 'domain/Author.java'],
     ].forEach(([names, file]) => expect(isOf(names, file)).toBe(false))

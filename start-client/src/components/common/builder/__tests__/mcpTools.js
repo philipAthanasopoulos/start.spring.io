@@ -88,6 +88,61 @@ describe('getTools', () => {
     ])
   })
 
+  it('should ask and answer with the DTOs', () => {
+    const order = {
+      className: 'Order',
+      fields: [
+        field('id', 'java.lang.Long'),
+        field('status', 'java.lang.String'),
+        field('secret', 'java.lang.String'),
+      ],
+      generateRestController: true,
+      dtos: [
+        { use: 'RETURNED', fields: ['id', 'status'] },
+        { use: 'RECEIVED', fields: ['secret', 'customerId'] },
+      ],
+    }
+    const customer = {
+      className: 'Customer',
+      fields: [field('id', 'java.util.UUID')],
+    }
+    const values = {
+      domainClassDescriptions: [order, customer],
+      associationDescriptions: [
+        {
+          firstClassName: 'Customer',
+          secondClassName: 'Order',
+          assotiationType: 'ONE_TO_MANY',
+        },
+      ],
+    }
+    const names = pairs => pairs.map(([name]) => name)
+    const [all, , create, update] = getTools(order, values)
+    expect(names(all.rows[0])).toEqual(['id', 'status'])
+    expect(create.values).toEqual([
+      ['secret', 'secret 4'],
+      ['customerId', '9b2d5b1a'],
+    ])
+    expect(names(create.rows[0])).toEqual(['id'])
+    expect(update.values).toEqual([
+      ['id', '2'],
+      ['secret', 'secret 4'],
+    ])
+    expect(names(update.rows[0])).toEqual(['id', 'status'])
+  })
+
+  it('should let MongoDB make up a text for an id', () => {
+    const fields = [
+      field('id', 'java.lang.String'),
+      field('name', 'java.lang.String'),
+    ]
+    const create = values => getTools({ ...orderItem, fields }, values)[2]
+    expect(create({}).values.map(([name]) => name)).toEqual(['id', 'name'])
+    expect(
+      create({ dependencies: ['data-mongodb'] }).values.map(([name]) => name)
+    ).toEqual(['name'])
+  })
+
   it('should work with only an id', () => {
     const fields = [field('code', 'java.util.UUID')]
     const [all, , create, update, remove] = getTools({ ...orderItem, fields })

@@ -141,3 +141,52 @@ describe('toTables', () => {
       )
   })
 })
+
+describe('toTables for MongoDB', () => {
+  const document = (name, ...fields) => ({
+    ...entity(name, ...fields),
+    isDocument: true,
+  })
+
+  it('should have collections with the names of the fields', () => {
+    const { tables } = toTables(
+      [
+        document('OrderItem', ['paidAt', 'Instant'], ['code', 'UUID']),
+        { ...document('Note'), fields: [['id', 'String']] },
+        { ...document('Book'), key: 'isbn', fields: [['isbn', 'String']] },
+      ],
+      []
+    )
+    expect(tables.map(write)).toEqual([
+      'orderitems (_id, paidAt, code)',
+      'notes (_id)',
+      'books (_id)',
+    ])
+    expect(
+      tables.map(({ columns }) => columns.map(({ type }) => type))
+    ).toEqual([['long', 'date', 'binData'], ['objectId'], ['string']])
+  })
+
+  it('should have the keys of linked records in the one that saves them', () => {
+    const { tables, links } = toTables(
+      ['Author', 'Book', 'OrderItem', 'Passport'].map(name => document(name)),
+      [
+        { from: 0, to: 1, kind: kinds.ONE_TO_MANY },
+        { from: 1, to: 2, kind: kinds.MANY_TO_MANY },
+        { from: 0, to: 3, kind: kinds.ONE_TO_ONE },
+      ]
+    )
+    expect(tables.map(write)).toEqual([
+      'authors (_id, passport)',
+      'books (_id, author, orderItems)',
+      'orderitems (_id)',
+      'passports (_id)',
+    ])
+    expect(tables[1].columns[2].type).toBe('long[]')
+    expect(links.map(({ ends }) => ends)).toEqual([
+      ['maybe', 'many'],
+      ['many', 'many'],
+      ['maybe', 'maybe'],
+    ])
+  })
+})

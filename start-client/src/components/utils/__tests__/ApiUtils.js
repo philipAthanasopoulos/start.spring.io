@@ -351,7 +351,7 @@ describe('getProject', () => {
   })
 
   // Every project gets these dependencies on top.
-  const added = ['thymeleaf', 'web', 'lombok', 'jpa']
+  const added = ['web', 'lombok', 'jpa']
   const getSent = () => JSON.parse(fetch.mock.calls[0][1].body)
   const expectSent = project => {
     const [url, { method, headers }] = fetch.mock.calls[0]
@@ -363,6 +363,7 @@ describe('getProject', () => {
       associationDescriptions: [],
       transactional: false,
       locking: 'NONE',
+      idStrategy: 'AUTO',
       cloud: 'NONE',
       ...project,
     })
@@ -503,12 +504,81 @@ describe('getProject', () => {
     expect(getVersion({ ...values, dependencies: [] })).toBeUndefined()
   })
 
+  it('should send which entities are in MongoDB', () => {
+    const domainClassDescriptions = ['Book', 'Review'].map(className => ({
+      className,
+      fields: [{ fieldName: 'id', classType: 'java.lang.Long' }],
+      database: className === 'Review' ? 'MONGODB' : undefined,
+    }))
+    const send = values => {
+      fetch.resetMocks()
+      fetch.mockResponseOnce(JSON.stringify({}))
+      getProject({ domainClassDescriptions, ...values }, [])
+      const sent = getSent()
+      return {
+        ...sent,
+        databases: sent.domainClassDescriptions.map(({ database }) => database),
+      }
+    }
+    const alone = send({
+      dependencies: ['data-mongodb'],
+      mongodbVersion: '8.0',
+      locking: 'OPTIMISTIC',
+      transactional: true,
+    })
+    expect(alone).toMatchObject({
+      databases: ['MONGODB', 'MONGODB'],
+      mongodbVersion: '8.0',
+      locking: 'OPTIMISTIC',
+      transactional: false,
+    })
+    expect(alone.dependencies).not.toContain('jpa')
+    const both = send({ dependencies: ['h2', 'data-mongodb'] })
+    expect(both).toMatchObject({
+      databases: [undefined, 'MONGODB'],
+      mongodbVersion: '9.0',
+    })
+    expect(both.dependencies).toContain('jpa')
+    // What was chosen before is kept, but not used.
+    const without = send({ dependencies: ['h2'], mongodbVersion: '8.0' })
+    expect(without.databases).toEqual([undefined, undefined])
+    expect(without.mongodbVersion).toBeUndefined()
+    expect(
+      send({ dependencies: ['data-mongodb'], locking: 'PESSIMISTIC' }).locking
+    ).toBe('NONE')
+  })
+
+  it('should send the fields of the DTOs', () => {
+    const book = {
+      className: 'Book',
+      fields: [
+        { fieldName: 'id', classType: 'java.lang.Long' },
+        { fieldName: 'title', classType: 'java.lang.String' },
+      ],
+      dtos: [{ use: 'RETURNED' }, { use: 'RECEIVED', name: 'NewBook' }],
+    }
+    getProject({ domainClassDescriptions: [book] }, [])
+    expect(getSent().domainClassDescriptions[0].dtos).toEqual([
+      { use: 'RETURNED', fields: ['id', 'title'] },
+      { use: 'RECEIVED', name: 'NewBook', fields: ['title'] },
+    ])
+  })
+
+  it('should send the web server', () => {
+    getProject({ webServer: 'JETTY' }, [])
+    expect(getSent().webServer).toBe('JETTY')
+  })
+
   it('should only send a cloud with a database that it can set up', () => {
     getProject({ dependencies: ['mysql'], cloud: 'AWS' }, [])
     expect(getSent().cloud).toBe('AWS')
     fetch.resetMocks()
     fetch.mockResponseOnce(JSON.stringify({}))
     getProject({ dependencies: ['sqlite'], cloud: 'AWS' }, [])
+    expect(getSent().cloud).toBe('NONE')
+    fetch.resetMocks()
+    fetch.mockResponseOnce(JSON.stringify({}))
+    getProject({ dependencies: ['mysql', 'data-mongodb'], cloud: 'AWS' }, [])
     expect(getSent().cloud).toBe('NONE')
   })
 
@@ -538,6 +608,61 @@ describe('getProject', () => {
         secondClassName: 'Book',
       },
     ])
+  })
+
+  it('should send the pages, and what they need', () => {
+    const id = { fieldName: 'id', classType: 'java.lang.Long' }
+    const entity = (className, generateFrontendController) => ({
+      className,
+      fields: [id],
+      generateFrontendController,
+    })
+    const send = values => {
+      fetch.mockResponseOnce(JSON.stringify({}))
+      getProject(
+        {
+          domainClassDescriptions: [entity('Book', true), entity('Log', false)],
+          cssLibrary: 'BOOTSTRAP',
+          palette: [],
+          logo: '',
+          ...values,
+        },
+        []
+      )
+      return JSON.parse(fetch.mock.calls.at(-1)[1].body)
+    }
+    const react = send({ frontend: 'REACT', logo: 'data:image/png;base64,AA' })
+    expect(react).toMatchObject({
+      frontend: 'REACT',
+      cssLibrary: 'BOOTSTRAP',
+      palette: ['#16324f', '#1f7a6d', '#f4f2ec'],
+      logo: 'data:image/png;base64,AA',
+      dependencies: added,
+      domainClassDescriptions: [
+        { className: 'Book', generateRestController: true },
+        { className: 'Log' },
+      ],
+    })
+    expect(react.domainClassDescriptions[1].generateRestController).toBe(
+      undefined
+    )
+    const palette = ['#000000', '#111111', '#222222', '#333333']
+    const thymeleaf = send({ frontend: 'THYMELEAF', palette })
+    expect(thymeleaf).toMatchObject({
+      frontend: 'THYMELEAF',
+      palette,
+      dependencies: ['thymeleaf', ...added],
+    })
+    expect(thymeleaf.logo).toBe(undefined)
+    expect(thymeleaf.domainClassDescriptions[0].generateRestController).toBe(
+      undefined
+    )
+    const none = send({
+      frontend: 'VUE',
+      domainClassDescriptions: [entity('Log', false)],
+    })
+    expect(none).toMatchObject({ dependencies: added })
+    expect(Object.keys(none)).not.toContain('frontend')
   })
 
   it('should leave out blank entities and fields', () => {

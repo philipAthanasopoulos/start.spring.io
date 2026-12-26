@@ -4,6 +4,10 @@ import sortBy from 'lodash/sortBy'
 
 const FILE_EXTENSION = {
   js: 'javascript',
+  jsx: 'jsx',
+  vue: 'markup',
+  css: 'css',
+  json: 'json',
   md: 'markdown',
   kt: 'kotlin',
   kts: 'kotlin',
@@ -101,10 +105,11 @@ export const matchEntity = names =>
       )
     : /$^/
 
-// The templates only have the entity in the name of their folder.
-export const isOfEntity = ({ filename, path }, pattern) =>
-  pattern.test(filename) ||
-  (filename.endsWith('.html') && pattern.test(path.split('/').at(-2)))
+// The pages have the entity in the name of their folder.
+export const isOfEntity = ({ filename, path }, pattern) => {
+  const [, folder] = path.match(/\/(?:templates|pages)\/([^/]+)\/[^/]+$/) || []
+  return pattern.test(filename) || (!!folder && pattern.test(folder))
+}
 
 export const findRoot = zip => {
   const root = Object.keys(zip.files).filter(filename => {

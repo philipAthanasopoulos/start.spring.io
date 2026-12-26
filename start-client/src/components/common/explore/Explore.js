@@ -22,6 +22,7 @@ import { AppContext } from '../../reducer/App'
 import { Button } from '../form'
 import { CopyButton } from '../builder/ConnectionPreview'
 import { InitializrContext } from '../../reducer/Initializr'
+import { getDtoNames } from '../builder/dtos'
 import {
   createTree,
   findRoot,
@@ -47,7 +48,7 @@ function Explorer({ onClose, projectName, blob }) {
   const names = get(values, 'domainClassDescriptions', [])
     .map(({ className }) => className)
     .filter(Boolean)
-  const pattern = matchEntity(names)
+  const pattern = matchEntity([...names, ...getDtoNames(values)])
 
   const dialog = useRef(null)
   const code = useRef(null)

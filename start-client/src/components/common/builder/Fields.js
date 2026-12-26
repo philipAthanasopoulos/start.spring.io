@@ -3,7 +3,13 @@ import get from 'lodash/get'
 import React, { useContext } from 'react'
 import { FaJava } from 'react-icons/fa6'
 import { LuCoffee, LuPackage } from 'react-icons/lu'
-import { SiApachemaven, SiGradle, SiSpringboot } from 'react-icons/si'
+import {
+  SiApachemaven,
+  SiApachetomcat,
+  SiEclipsejetty,
+  SiGradle,
+  SiSpringboot,
+} from 'react-icons/si'
 
 import Control from './Control'
 import FieldInput from './FieldInput'
@@ -25,6 +31,13 @@ const names = [
   { key: 'name', text: 'Name' },
   { key: 'packageName', text: 'Package name' },
   { key: 'description', text: 'Description' },
+]
+
+// The ones that Spring Boot 4 can run in a project with Spring MVC. Undertow
+// is only there in version 3, and Netty does not run Spring MVC.
+const webServers = [
+  { key: 'TOMCAT', text: 'Tomcat', Icon: SiApachetomcat, color: '#d1a41d' },
+  { key: 'JETTY', text: 'Jetty', Icon: SiEclipsejetty, color: '#fc390e' },
 ]
 
 // What there is between a request and the database.
@@ -52,6 +65,9 @@ function Fields({ refDependencies }) {
   }
   // Only Java is supported. Links made for other languages can be put right.
   const languages = get(config, 'lists.language', []).slice(0, 1)
+  const webServer =
+    webServers.find(({ key }) => key === get(values, 'webServer')) ||
+    webServers[0]
   const architecture = get(values, 'architecture', 'LAYERED')
   const packageStructure = get(values, 'packageStructure', 'BY_LAYER')
   const unknownBoot = get(errors, 'boot.value', '')
@@ -131,6 +147,17 @@ function Fields({ refDependencies }) {
                   options={get(config, 'lists.meta.packaging')}
                   onChange={value => {
                     update({ meta: { packaging: value } })
+                  }}
+                />
+                <FieldSelect
+                  id='input-web-server'
+                  value={webServer.key}
+                  text='Web server'
+                  Icon={webServer.Icon}
+                  color={webServer.color}
+                  options={webServers}
+                  onChange={value => {
+                    update({ webServer: value })
                   }}
                 />
               </div>

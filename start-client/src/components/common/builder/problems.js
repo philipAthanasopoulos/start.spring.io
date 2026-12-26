@@ -1,15 +1,13 @@
-import lowerFirst from 'lodash/lowerFirst'
-
-import plural from '../UmlGraph/plural'
-import kinds from '../UmlGraph/kinds'
 import { findKey } from '../../utils/PrimaryKey'
-import { getLocking } from './databases'
+import { getLocking, isInMongo } from './databases'
+import { getDtoFields, getDtoName } from './dtos'
+import { getLinkFields, getLinkKey, getLinks } from './links'
 import { hasTools, mcpServer } from './mcpTools'
 
 // What would keep the generated project from building or starting. Every rule
 // was found by generating and building a project with such a name.
 
-const keywords = new Set(
+export const keywords = new Set(
   (
     'abstract assert boolean break byte case catch char class const continue ' +
     'default do double else enum extends false final finally float for goto ' +
@@ -22,14 +20,51 @@ const keywords = new Set(
 
 // The generated classes use these names themselves.
 const taken = new Set(
-  'Controller Entity List Model Repository Service String Table'.split(' ')
+  'Controller Entity List Model Override Repository Service String Table'.split(
+    ' '
+  )
 )
+
+// Names that no entity can have, whatever is chosen. The generated code has a
+// variable with the name in lower case.
+export const isReserved = name =>
+  taken.has(name) ||
+  name.toLowerCase() === 'id' ||
+  keywords.has(name.toLowerCase())
 
 const takenByLock = {
   NONE: [],
   OPTIMISTIC: ['Version'],
   PESSIMISTIC: ['Lock', 'Optional', 'Param', 'Query'],
 }
+
+const takenByMongo = new Set(
+  'Document DocumentReference Indexed Mongo ReadOnlyProperty'.split(' ')
+)
+
+// The types of a key by which MongoDB finds a record that another one links to
+const mongoLinkTypes = new Set(
+  (
+    'BigDecimal Boolean Byte Character Double Float Instant Integer Long ' +
+    'Short String UUID'
+  ).split(' ')
+)
+
+// The classes that an entity can get, by the ends of their names
+const classEnds = [
+  '',
+  'Repository',
+  'Service',
+  'Controller',
+  'WebController',
+  'GraphQlController',
+  'McpService',
+]
+
+// Every record has methods with these names already.
+const takenInRecords = new Set(
+  'clone finalize getClass hashCode notify notifyAll toString wait'.split(' ')
+)
 
 // The types of a GraphQL schema, and what its controllers import.
 const takenByGraphQl = new Set(
@@ -51,7 +86,14 @@ const inUse = name => `Java or Spring already uses “${name}”. Try another na
 // Two names that end up as the same getter.
 const toGetter = name => name[0].toUpperCase() + name.slice(1)
 
-const findInName = (entity, others, locking, hasMcp) => {
+const hasType = (fields, name) =>
+  fields.some(({ classType }) => classType?.split('.').pop() === name)
+
+const findInName = (
+  entity,
+  others,
+  { locking, hasMcp, isDocument, isTarget }
+) => {
   const { className, fields } = entity
   if (!className) {
     // The generator leaves out an entity that has not been started.
@@ -73,16 +115,19 @@ const findInName = (entity, others, locking, hasMcp) => {
     return `The GraphQL API already uses “${className}” for ${owner.className}.`
   const lower = className.toLowerCase()
   if (
-    taken.has(className) ||
+    isReserved(className) ||
     takenByLock[locking].includes(className) ||
     (hasMcp && hasTools(entity) && className === 'Component') ||
+    (isDocument && takenByMongo.has(className)) ||
+    (!isDocument &&
+      className === 'Column' &&
+      fields.some(({ unique }) => unique)) ||
     (isGraphQl && takenByGraphQl.has(className)) ||
-    lower === 'id' ||
-    // The generated code has a variable with this name in lower case.
-    keywords.has(lower) ||
-    fields.some(({ classType }) => classType?.split('.').pop() === className)
+    hasType(fields, className)
   )
     return inUse(className)
+  if (isDocument && isTarget && className.includes('_'))
+    return 'MongoDB can’t link to a name with an underscore.'
   if (others.some(other => other.className?.toLowerCase() === lower))
     return 'Another entity has this name.'
   if (!findKey(fields))
@@ -90,7 +135,12 @@ const findInName = (entity, others, locking, hasMcp) => {
   return ''
 }
 
-const findInField = (field, before, entity, locking) => {
+const findInField = (
+  field,
+  before,
+  entity,
+  { locking, isDocument, isTarget }
+) => {
   const { className, fields } = entity
   const { fieldName, classType } = field
   if (!fieldName)
@@ -110,18 +160,37 @@ const findInField = (field, before, entity, locking) => {
     return 'Another field has this name.'
   if (locking === 'OPTIMISTIC' && toGetter(fieldName) === 'Version')
     return 'Optimistic locking already adds a field with this name.'
-  return classType ? '' : 'Choose a type for this field.'
+  if (!classType) return 'Choose a type for this field.'
+  return isDocument &&
+    isTarget &&
+    field === findKey(fields) &&
+    !mongoLinkTypes.has(classType.split('.').pop())
+    ? 'MongoDB can’t link to a key of this type. Try Long, String or UUID.'
+    : ''
 }
 
-// The field that a relationship adds to each of its entities.
-const toLinkFields = ({ firstClassName, secondClassName, assotiationType }) => {
-  const [first, second] = kinds[assotiationType]
-  const name = (entity, many) =>
-    many === '*' ? plural(lowerFirst(entity)) : lowerFirst(entity)
-  return [
-    [firstClassName, name(secondClassName, second)],
-    [secondClassName, name(firstClassName, first)],
-  ]
+const findInDto = (dto, entity, values, names) => {
+  const name = getDtoName(entity, dto)
+  const fields = getDtoFields(entity, dto, values)
+  const isTaken = other => other.toLowerCase() === name.toLowerCase()
+  const findName = () => {
+    if (!name) return 'Give this DTO a name.'
+    if (!isName(name)) return notAName
+    if (taken.has(name) || keywords.has(name) || hasType(entity.fields, name))
+      return inUse(name)
+    return names.filter(isTaken).length > 1
+      ? 'Another class has this name.'
+      : ''
+  }
+  const methods = fields.filter(field => takenInRecords.has(field))
+  return {
+    name: findName(),
+    fields:
+      (fields.length === 0 && 'Choose at least one field.') ||
+      (methods.length > 0 &&
+        `Java doesn’t allow “${methods[0]}” in a DTO. Leave it out, or give the field another name.`) ||
+      '',
+  }
 }
 
 export default values => {
@@ -142,40 +211,88 @@ export default values => {
       ),
     ])
   )
+  const documents = new Set(
+    entities
+      .filter(entity => isInMongo(entity, values))
+      .map(({ className }) => className)
+  )
+  const finished = getLinks(values)
+  const targets = new Set(finished.map(link => getLinkKey(link).target))
+  // All classes of the project, to see which of them have the same name
+  const classes = entities
+    .filter(({ className }) => className)
+    .flatMap(entity => [
+      ...classEnds.map(end => `${entity.className}${end}`),
+      ...(entity.dtos || []).map(dto => getDtoName(entity, dto)),
+    ])
   const found = {
-    entities: entities.map((entity, index) => ({
-      name: findInName(
-        entity,
-        entities.filter((_, i) => i !== index),
+    entities: entities.map((entity, index) => {
+      const { className, fields, dtos = [] } = entity
+      const context = {
         locking,
-        hasMcp
-      ),
-      fields: entity.fields.map((field, i) =>
-        findInField(field, entity.fields.slice(0, i), entity, locking)
-      ),
-    })),
+        hasMcp,
+        isDocument: documents.has(className),
+        isTarget: targets.has(className),
+      }
+      return {
+        name: findInName(
+          entity,
+          entities.filter((_, i) => i !== index),
+          context
+        ),
+        fields: fields.map((field, i) =>
+          findInField(field, fields.slice(0, i), entity, context)
+        ),
+        dtos: className
+          ? dtos.map(dto => findInDto(dto, entity, values, classes))
+          : [],
+      }
+    }),
     links: links.map(link => {
-      const { firstClassName, secondClassName, assotiationType } = link
       // Unfinished ones are left out of the project.
-      if (
-        !kinds[assotiationType] ||
-        !getters[firstClassName] ||
-        !getters[secondClassName]
+      if (!finished.includes(link)) return ''
+      const { firstClassName, secondClassName } = link
+      if (documents.has(firstClassName) !== documents.has(secondClassName))
+        return `${firstClassName} and ${secondClassName} are in different databases. Change that under Infrastructure.`
+      // One class can't use two with the same name.
+      const twice = [
+        [firstClassName, secondClassName],
+        [secondClassName, firstClassName],
+      ].find(([name, other]) =>
+        ['Repository', 'Service', 'McpService'].some(
+          end => name + end === other
+        )
       )
-        return ''
-      const [clash] = toLinkFields(link).filter(([entity, field]) => {
-        const getter = toGetter(field)
-        const isTwice = getters[entity].has(getter)
-        getters[entity].add(getter)
-        return isTwice
-      })
+      if (twice)
+        return `${twice[0]} already has a class called “${twice[1]}”. Rename one of them.`
+      const { owner, name: key } = getLinkKey(link)
+      const [clash] = [
+        ...getLinkFields(link).filter(([entity, field]) => {
+          const getter = toGetter(field)
+          const isTwice = getters[entity].has(getter)
+          getters[entity].add(getter)
+          return isTwice
+        }),
+        // The database has the link in a column with this name.
+        ...entities
+          .filter(
+            ({ className, fields }) =>
+              className === owner &&
+              fields.some(({ fieldName }) => fieldName === key)
+          )
+          .map(() => [owner, key]),
+      ]
       return clash
         ? `This gives ${clash[0]} a second field called “${clash[1]}”.`
         : ''
     }),
   }
   const count = [
-    ...found.entities.flatMap(({ name, fields }) => [name, ...fields]),
+    ...found.entities.flatMap(({ name, fields, dtos }) => [
+      name,
+      ...fields,
+      ...dtos.flatMap(Object.values),
+    ]),
     ...found.links,
   ].filter(Boolean).length
   return { ...found, count }

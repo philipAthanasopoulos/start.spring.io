@@ -25,6 +25,9 @@ export const hasGraphQl = ({ domainClassDescriptions = [] }) =>
 
 export const listNames = names => new Intl.ListFormat('en-GB').format(names)
 
+export const count = (number, noun, nouns = `${noun}s`) =>
+  `${number} ${number === 1 ? noun : nouns}`
+
 // The entities that are linked to this one, but are not in the GraphQL API.
 export const findLeftOut = (
   { className, generateGraphQlController },

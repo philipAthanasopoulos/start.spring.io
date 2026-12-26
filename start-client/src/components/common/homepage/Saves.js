@@ -5,6 +5,7 @@ import MarkedCode from '../layout/MarkedCode'
 import getTools from '../builder/mcpTools'
 import { Radio } from '../form'
 
+// MongoDB only has the first two.
 const locks = [
   { key: 'NONE', text: 'None' },
   { key: 'OPTIMISTIC', text: 'Optimistic' },
@@ -57,7 +58,7 @@ Reply.propTypes = {
 }
 
 // Two people save one record at once, and what is left of it.
-export default function Saves({ entity, path, locking, onLocking }) {
+export default function Saves({ entity, path, locking, onLocking, isMongo }) {
   const { className } = entity
   const { ann, ben, title, code } = stories[locking]
   const rowOf = operation =>
@@ -87,7 +88,7 @@ export default function Saves({ entity, path, locking, onLocking }) {
         <h3 id='home-locking'>Locking</h3>
         <Radio
           labelledBy='home-locking'
-          options={locks}
+          options={isMongo ? locks.slice(0, 2) : locks}
           selected={locking}
           onChange={onLocking}
         />
@@ -157,4 +158,5 @@ Saves.propTypes = {
   path: PropTypes.string.isRequired,
   locking: PropTypes.oneOf(Object.keys(stories)).isRequired,
   onLocking: PropTypes.func.isRequired,
+  isMongo: PropTypes.bool.isRequired,
 }

@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types'
-import React, { useContext } from 'react'
+import React, { useContext, useState } from 'react'
 import get from 'lodash/get'
 import { BiTrash } from 'react-icons/bi'
 import { Control } from './index'
@@ -29,6 +29,49 @@ End.propTypes = {
   end: PropTypes.number.isRequired,
 }
 
+// It has the other entities once somebody goes there to choose one. A big schema
+// has hundreds of them, and hundreds of rows.
+function EntitySelect({ id, label, value, names, problemId, onChange }) {
+  const [isOpen, setOpen] = useState(false)
+  const open = () => setOpen(true)
+  return (
+    <select
+      id={id}
+      className='association-entity'
+      aria-label={label}
+      aria-invalid={!!problemId}
+      aria-describedby={problemId}
+      value={value}
+      onFocus={open}
+      onMouseDown={open}
+      onChange={event => onChange(event.target.value)}
+    >
+      <option value=''>Entity</option>
+      {names
+        .filter(name => isOpen || name === value)
+        .map(name => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
+    </select>
+  )
+}
+
+EntitySelect.defaultProps = {
+  value: '',
+  problemId: undefined,
+}
+
+EntitySelect.propTypes = {
+  id: PropTypes.string.isRequired,
+  label: PropTypes.string.isRequired,
+  value: PropTypes.string,
+  names: PropTypes.arrayOf(PropTypes.string).isRequired,
+  problemId: PropTypes.string,
+  onChange: PropTypes.func.isRequired,
+}
+
 function AssociationDescriptionsForm() {
   const { values, dispatch: dispatchInitializr } = useContext(InitializrContext)
 
@@ -56,11 +99,7 @@ function AssociationDescriptionsForm() {
   const names = get(values, 'domainClassDescriptions', []).map(
     ({ className }) => className
   )
-  const classOptions = [...new Set(names)].filter(Boolean).map(name => (
-    <option key={name} value={name}>
-      {name}
-    </option>
-  ))
+  const choices = [...new Set(names)].filter(Boolean)
 
   const problems = findProblems(values).links
 
@@ -92,26 +131,18 @@ function AssociationDescriptionsForm() {
               key={`association-${index}`}
               className={`association-row ${isComplete ? 'is-complete' : ''}`}
             >
-              <select
+              <EntitySelect
                 id={`select-firstClassName-${index}`}
-                className='association-entity'
-                aria-label='First entity'
-                aria-invalid={!!problems[index]}
-                aria-describedby={
+                label='First entity'
+                value={firstClassName}
+                names={choices}
+                problemId={
                   problems[index] ? `association-problem-${index}` : undefined
                 }
-                value={firstClassName || ''}
-                onChange={event =>
-                  handleAssociationChange(
-                    index,
-                    'firstClassName',
-                    event.target.value
-                  )
+                onChange={value =>
+                  handleAssociationChange(index, 'firstClassName', value)
                 }
-              >
-                <option value=''>Entity</option>
-                {classOptions}
-              </select>
+              />
               {/* The line between them, as in the diagram. */}
               <div className='association-link'>
                 <End kind={kind} end={0} />
@@ -136,22 +167,15 @@ function AssociationDescriptionsForm() {
                 </select>
                 <End kind={kind} end={1} />
               </div>
-              <select
+              <EntitySelect
                 id={`select-secondClassName-${index}`}
-                className='association-entity'
-                aria-label='Second entity'
-                value={secondClassName || ''}
-                onChange={event =>
-                  handleAssociationChange(
-                    index,
-                    'secondClassName',
-                    event.target.value
-                  )
+                label='Second entity'
+                value={secondClassName}
+                names={choices}
+                onChange={value =>
+                  handleAssociationChange(index, 'secondClassName', value)
                 }
-              >
-                <option value=''>Entity</option>
-                {classOptions}
-              </select>
+              />
               <button
                 type='button'
                 className='icon-button'

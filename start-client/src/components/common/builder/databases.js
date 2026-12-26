@@ -1,7 +1,14 @@
+import get from 'lodash/get'
 import { BiLogoMicrosoft } from 'react-icons/bi'
 import { GrMysql, GrOracle } from 'react-icons/gr'
 import { LuCoffee } from 'react-icons/lu'
-import { SiMariadb, SiPostgresql, SiRedis, SiSqlite } from 'react-icons/si'
+import {
+  SiMariadb,
+  SiMongodb,
+  SiPostgresql,
+  SiRedis,
+  SiSqlite,
+} from 'react-icons/si'
 
 // The keys are the ids of the drivers on the server, and the versions are the
 // ones of its Database.java. `url` is where one that runs on your own computer
@@ -72,6 +79,17 @@ const databases = [
   },
 ]
 
+// It can also be next to one of the others, with some of the entities.
+export const mongodb = {
+  key: 'data-mongodb',
+  text: 'MongoDB',
+  Icon: SiMongodb,
+  color: '#47a248',
+  drivers: ['org.springframework.boot:spring-boot-starter-data-mongodb'],
+  versions: ['9.0', '8.3', '8.0', '7.0'],
+  url: name => `mongodb://localhost:27017/${name}`,
+}
+
 // Drivers that are only offered as a dependency, on the Project tab.
 export const otherDrivers = {
   h2: 'H2',
@@ -112,15 +130,68 @@ export const hasSql = dependencies =>
     dependencies.includes(id)
   )
 
+export const hasMongo = ({ dependencies = [] }) =>
+  dependencies.includes(mongodb.key)
+
+// Then it has all the entities. JPA can also be there without a driver, which
+// someone adds later.
+export const isMongoAlone = values =>
+  hasMongo(values) &&
+  !hasSql(values.dependencies) &&
+  !values.dependencies.includes('data-jpa')
+
+export const isInMongo = ({ database }, values) =>
+  isMongoAlone(values) || (hasMongo(values) && database === 'MONGODB')
+
+// Then an SQL database would have nothing to store, so there can't be one.
+export const isSqlOff = values => {
+  const named = get(values, 'domainClassDescriptions', []).filter(
+    ({ className }) => className
+  )
+  return named.length > 0 && named.every(entity => isInMongo(entity, values))
+}
+
+export const needsSql = id =>
+  id === 'data-jpa' || hasSql([id]) || !!getCache({ dependencies: [id] })
+
+// The choice of an SQL database is kept while it is off, but not used.
+export const withoutUnusedSql = values =>
+  isSqlOff(values) && values.dependencies.some(needsSql)
+    ? {
+        ...values,
+        dependencies: values.dependencies.filter(id => !needsSql(id)),
+      }
+    : values
+
 // How the project keeps two changes of the same record apart. The choice is
-// kept while there is no database, but not used.
-export const getLocking = ({ dependencies = [], locking }) =>
-  (hasSql(dependencies) && locking) || 'NONE'
+// kept while there is no database that can do it, but not used.
+export const getLocking = values => {
+  const { dependencies = [], locking } = values
+  const isPossible =
+    hasSql(dependencies) || (hasMongo(values) && locking === 'OPTIMISTIC')
+  return (isPossible && locking) || 'NONE'
+}
+
+// Whether tables can have a sequence, which counts up their ids
+export const hasSequences = ({ dependencies = [] }) =>
+  hasSql(dependencies) &&
+  !['mysql', 'sqlite'].some(id => dependencies.includes(id))
+
+// The choice is kept while the database can't do it, but not used.
+export const getIdStrategy = values => {
+  const { dependencies = [], idStrategy } = values
+  const isPossible =
+    idStrategy === 'SEQUENCE' ? hasSequences(values) : hasSql(dependencies)
+  return (isPossible && idStrategy) || 'AUTO'
+}
 
 // The databases that the Terraform files of the server can set up. The choice
 // of a cloud is kept while there is another one, but not used.
-export const hasCloudDatabase = ({ dependencies = [] }) =>
-  ['postgresql', 'mysql', 'mariadb'].some(id => dependencies.includes(id))
+export const hasCloudDatabase = values =>
+  !hasMongo(values) &&
+  ['postgresql', 'mysql', 'mariadb'].some(id =>
+    get(values, 'dependencies', []).includes(id)
+  )
 
 export const getCloud = values =>
   (hasCloudDatabase(values) && values.cloud) || 'NONE'
@@ -130,11 +201,15 @@ export const getDatabase = ({ dependencies = [] }) =>
 
 // The choice is kept while there is another database, but not used. SQLite has
 // no versions to choose from, because its driver brings the database along.
-export const getDatabaseVersion = values => {
-  const { versions = [] } = getDatabase(values) || {}
-  return versions.includes(values.databaseVersion)
-    ? values.databaseVersion
-    : versions[0]
+const findVersion = (database, version) => {
+  const versions = get(database, 'versions', [])
+  return versions.includes(version) ? version : versions[0]
 }
+
+export const getDatabaseVersion = values =>
+  findVersion(getDatabase(values), values.databaseVersion)
+
+export const getMongodbVersion = values =>
+  findVersion(hasMongo(values) ? mongodb : null, values.mongodbVersion)
 
 export default databases

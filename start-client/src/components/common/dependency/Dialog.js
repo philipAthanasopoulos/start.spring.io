@@ -10,6 +10,7 @@ import Item from './Item'
 import useWindowsUtils from '../../utils/WindowsUtils'
 import { AppContext } from '../../reducer/App'
 import { InitializrContext } from '../../reducer/Initializr'
+import { isSqlOff, needsSql } from '../builder/databases'
 import { Overlay } from '../form'
 
 const sortResult = dependencies => {
@@ -23,6 +24,11 @@ const sortResult = dependencies => {
     return b.weight - a.weight
   })
 }
+
+const refuse = item =>
+  item.valid && needsSql(item.id)
+    ? { ...item, valid: false, message: 'All your entities are in MongoDB.' }
+    : item
 
 function Dialog({ onClose }) {
   const { list, dependencies: depsContext } = useContext(AppContext)
@@ -60,10 +66,12 @@ function Dialog({ onClose }) {
         .map(group => {
           return {
             group: group.group,
-            items: group.items.filter(
-              itemGroup =>
-                !get(values, 'dependencies', []).find(o => o === itemGroup.id)
-            ),
+            items: group.items
+              .filter(
+                itemGroup =>
+                  !get(values, 'dependencies', []).find(o => o === itemGroup.id)
+              )
+              .map(isSqlOff(values) ? refuse : item => item),
           }
         })
         .filter(group => group.items.length > 0)
@@ -86,7 +94,9 @@ function Dialog({ onClose }) {
       }
       let vals = get(depsContext, 'list', [])
       if (query.trim()) {
-        vals = sortResult(search.search(query))
+        vals = search.search(query)
+        if (isSqlOff(values)) vals = vals.map(refuse)
+        vals = sortResult(vals)
       }
       vals = vals.filter(
         item => !get(values, 'dependencies', []).find(o => o === item.id)

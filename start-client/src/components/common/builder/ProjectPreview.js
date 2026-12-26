@@ -4,8 +4,9 @@ import React from 'react'
 import FolderTree from '../layout/FolderTree'
 import MarkedCode from '../layout/MarkedCode'
 import { hasController, hasGraphQl } from './controllers'
-import { getCloud, getDatabaseVersion } from './databases'
+import { getCloud, getDatabaseVersion, hasMongo } from './databases'
 import { hasTools, mcpServer } from './mcpTools'
+import { hasPages, isInBrowser } from '../frontend/frontend'
 import { getApplicationName, getPackageName } from '../../utils/ProjectNames'
 
 const escape = text =>
@@ -20,7 +21,13 @@ const getVersion = boot =>
     .replace(/\.RELEASE$/, '')
     .replace(/\.(?:BUILD-)?(SNAPSHOT|M\d+|RC\d+)$/, '-$1')
 
-const writeMaven = ({ boot, meta }) => `<parent>
+// Tomcat is there without a word about it.
+const writeServer = (webServer, start, end) =>
+  webServer === 'JETTY'
+    ? `\n\n${start}spring-boot-starter-${mark('jetty')}${end}`
+    : ''
+
+const writeMaven = ({ boot, meta, webServer }) => `<parent>
   ...
   <version>${mark(getVersion(boot))}</version>
 </parent>
@@ -32,9 +39,13 @@ ${
 }${''}<name>${mark(escape(meta.name))}</name>
 <description>${mark(escape(meta.description))}</description>
 
-<java.version>${mark(meta.java)}</java.version>`
+<java.version>${mark(meta.java)}</java.version>${writeServer(
+  webServer,
+  '<dependency>\n  <artifactId>',
+  '</artifactId>\n</dependency>'
+)}`
 
-const writeGradle = ({ boot, meta }) => `plugins {
+const writeGradle = ({ boot, meta, webServer }) => `plugins {
   id 'java'
 ${
   meta.packaging === 'war' ? `  id '${mark('war')}'\n` : ''
@@ -47,9 +58,13 @@ java {
   toolchain {
     languageVersion = JavaLanguageVersion.of(${mark(meta.java)})
   }
-}`
+}${writeServer(
+  webServer,
+  "dependencies {\n  implementation 'org.springframework.boot:",
+  "'\n}"
+)}`
 
-const writeKotlin = ({ boot, meta }) => `plugins {
+const writeKotlin = ({ boot, meta, webServer }) => `plugins {
   java
 ${
   meta.packaging === 'war' ? `  ${mark('war')}\n` : ''
@@ -62,7 +77,11 @@ java {
   toolchain {
     languageVersion = JavaLanguageVersion.of(${mark(meta.java)})
   }
-}`
+}${writeServer(
+  webServer,
+  'dependencies {\n  implementation("org.springframework.boot:',
+  '")\n}'
+)}`
 
 const buildFiles = {
   'maven-project': ['pom.xml', writeMaven],
@@ -73,7 +92,7 @@ const buildFiles = {
 export const getBuildFile = project =>
   (buildFiles[project] || buildFiles['maven-project'])[0]
 
-// The folders with the classes of the entities, five lines at most.
+// The folders with the classes of the entities, in a few lines
 export const getFolders = ({
   architecture,
   dependencies = [],
@@ -91,6 +110,7 @@ export const getFolders = ({
   return [
     hasControllers && 'controllers',
     entities.length > 0 && 'domain',
+    entities.some(({ dtos = [] }) => dtos.length > 0) && 'dtos',
     dependencies.includes(mcpServer) &&
       entities.some(hasTools) &&
       'mcpServices',
@@ -124,9 +144,11 @@ const getProjectFolders = (values, defaultPackage, buildFile) => {
     { name: 'src/main/resources', items: ['application.properties'] },
     { name: 'src/test/java' },
     hasGraphQl(values) && { name: 'apollo-client' },
+    (values.domainClassDescriptions || []).some(hasPages) &&
+      isInBrowser(values) && { name: 'frontend' },
     getCloud(values) !== 'NONE' && { name: 'terraform' },
     buildFile,
-    getDatabaseVersion(values) && 'compose.yaml',
+    (getDatabaseVersion(values) || hasMongo(values)) && 'compose.yaml',
   ].filter(Boolean)
 }
 

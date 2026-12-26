@@ -333,6 +333,48 @@ optgroup {
   }
 }
 
+// Several of these can be on, so the ones that are off step back.
+.chips,
+.mcp-boxes {
+  input:not(:checked) + .radio-content {
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+
+  .radio-content {
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  // On for good
+  input:checked:disabled + .radio-content {
+    border: 1px solid var(--edge);
+    box-shadow: none;
+    background: var(--tint);
+    color: var(--ink);
+
+    svg {
+      opacity: 1;
+    }
+  }
+
+  @media (max-width: $phone) {
+    padding: 0;
+
+    .radio-content {
+      height: $control;
+    }
+  }
+}
+
 .toggle {
   position: relative;
   display: flex;
@@ -415,6 +457,16 @@ optgroup {
   color: var(--ink);
   font-weight: 400;
   cursor: pointer;
+
+  // On for good
+  &:has(:disabled) {
+    color: var(--muted);
+    cursor: default;
+
+    input {
+      cursor: inherit;
+    }
+  }
 }
 
 .input-checkbox {
@@ -457,9 +509,10 @@ html:has(body.dark) {
   line-height: 1.4;
 }
 
-// A question before something is removed
+// A question before something is removed. It can open inside a title, which has
+// its own style for headings.
 
-.confirm {
+dialog.confirm {
   box-sizing: border-box;
   width: min(420px, 100vw - 2 * var(--gutter));
   padding: 24px;
@@ -486,6 +539,17 @@ html:has(body.dark) {
     color: var(--muted);
     font-weight: 400;
     line-height: 1.5;
+  }
+
+  ul {
+    display: grid;
+    gap: 8px;
+    margin: -8px 0 24px;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -719,7 +783,7 @@ button.button.danger {
   }
 
   // A scrollbar would cut off the names, and here everything fits without.
-  @media (min-height: 570px) {
+  @media (min-height: 614px) {
     .navbar ul {
       overflow: visible;
     }
@@ -961,6 +1025,7 @@ body.dark .explorer {
     margin: 0 0 12px;
     font-size: 17px;
     font-weight: 600;
+    text-wrap: balance;
     overflow-wrap: anywhere;
   }
 
@@ -1038,6 +1103,11 @@ body.dark .explorer {
     text-wrap: pretty;
   }
 
+  // A note about the whole group, level with its name
+  > .form-options > .page-note:first-child {
+    padding: 10px 0;
+  }
+
   // The settings of a group have a column for their own names, if it fits.
   .control-inline {
     --label: 120px;
@@ -1050,7 +1120,7 @@ body.dark .explorer {
 
 .box-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--box, 152px), 1fr));
   gap: 8px;
 }
 
@@ -1162,6 +1232,46 @@ body.dark .field-select svg {
   justify-content: flex-end;
   gap: 12px;
   min-width: 0;
+  container-type: inline-size;
+
+  // Only the icon, and the name for screen readers
+  @container (max-width: 420px) {
+    .upload {
+      padding: 0 12px;
+
+      span span span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+
+  @container (max-width: 320px) {
+    .search .input::placeholder {
+      color: transparent;
+    }
+  }
+}
+
+.upload .button-content > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.domain-starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 // Settings for all entities, level with the relationships beside them
@@ -1311,8 +1421,8 @@ body.dark .field-select svg {
 
   .domain-row {
     display: grid;
-    // The key, the name, a type as wide as ZonedDateTime, and the bin
-    grid-template-columns: $row minmax(0, 1fr) 184px $row;
+    // The key, the name, a type as wide as ZonedDateTime, unique, and the bin
+    grid-template-columns: $row minmax(0, 1fr) 184px $row $row;
     align-items: center;
     // Clear of the title, and of the bar with the rest of the box above it.
     scroll-margin: 90px 0 130px;
@@ -1363,12 +1473,25 @@ body.dark .field-select svg {
     }
   }
 
+  .unique-button {
+    color: var(--muted);
+
+    &:hover {
+      color: var(--ink);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--tint);
+      color: var(--ink);
+    }
+  }
+
   .domain-name {
     border-radius: $radius $radius 0 0;
     background: var(--tint);
 
     .input {
-      grid-column: 1 / 4;
+      grid-column: 1 / 5;
       height: 46px;
       font-size: 17px;
       font-weight: 600;
@@ -1388,6 +1511,56 @@ body.dark .field-select svg {
   .type-panel {
     right: 8px;
     width: min(500px, 100% - 16px);
+  }
+
+  // Another class in the same box, with the fields that it takes
+  .domain-dto {
+    border-top: 1px solid var(--line);
+
+    .domain-row {
+      grid-template-columns: $row minmax(0, 1fr) 224px $row;
+      background: var(--tint);
+    }
+
+    .domain-row > svg {
+      justify-self: center;
+      color: var(--muted);
+      font-size: 20px;
+    }
+
+    .input {
+      font-weight: 600;
+    }
+
+    .domain-row .problem {
+      grid-column-start: 2;
+    }
+
+    // Room for the longest choice
+    select {
+      height: $row;
+      padding-right: 30px;
+      border-color: transparent;
+      background-color: transparent;
+      white-space: nowrap;
+
+      &:hover {
+        border-color: var(--edge);
+      }
+    }
+  }
+
+  .dto-use {
+    padding-left: 13px;
+    font-size: 15px;
+  }
+
+  .dto-fields {
+    padding: 6px 13px;
+
+    .problem {
+      padding: 4px 0 6px;
+    }
   }
 
   .domain-more {
@@ -1432,6 +1605,7 @@ body.dark .field-select svg {
 @media (hover: hover) {
   .domain-field:not(:hover, :focus-within)
     .icon-button:not([aria-pressed='true']),
+  .domain-dto:not(:hover, :focus-within) .icon-button,
   .association-row:not(:hover, :focus-within) .icon-button {
     opacity: 0;
   }
@@ -1900,6 +2074,294 @@ body.dark .field-select svg {
   margin-top: 28px;
 }
 
+// Frontend. The choices, and beside them the pages that they make. Each page is
+// a document of its own, drawn as wide as a screen and made smaller to fit.
+
+.frontend {
+  // Room for "Thymeleaf & htmx"
+  --box: 194px;
+
+  display: grid;
+  gap: 40px 48px;
+
+  .control-inline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .form-group + .form-group {
+    margin-top: 24px;
+    padding-top: 24px;
+  }
+
+  .field-label {
+    min-height: 28px;
+  }
+
+  @media (min-width: $wide) {
+    grid-template-columns: 400px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  @media (max-width: $phone) {
+    .box-option .radio-content {
+      gap: 8px;
+      padding: 0 8px;
+      font-size: 14px;
+    }
+  }
+}
+
+.frontend-pages {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+
+  @media (min-width: $wide) {
+    position: sticky;
+    top: 18px;
+  }
+}
+
+.form:has(.frontend) {
+  max-width: calc(1560px + 2 * var(--gutter)) !important;
+}
+
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-box {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 180px;
+  height: $control;
+  padding: 6px 12px;
+  border-radius: $radius;
+
+  img {
+    max-width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.swatch {
+  position: relative;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+
+  input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 56px;
+    margin: 0 0 6px;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--edge);
+    border-radius: $radius;
+    background: none;
+    cursor: pointer;
+    @include focus-ring;
+  }
+
+  ::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  // One selector that a browser doesn't know would undo both.
+  ::-webkit-color-swatch {
+    border: 0;
+    border-radius: 0;
+  }
+
+  ::-moz-color-swatch {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .icon-button {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--edge);
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 16px;
+  }
+}
+
+.swatch-add {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: $spring-font-family;
+  cursor: pointer;
+
+  svg {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 56px;
+    margin: 0 0 6px;
+    padding: 17px 0;
+    border: 1px dashed var(--edge);
+    border-radius: $radius;
+  }
+
+  &:hover {
+    color: var(--ink);
+
+    svg {
+      background: var(--tint);
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    svg {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.carousel {
+  min-width: 0;
+}
+
+.carousel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+
+  select {
+    width: 200px;
+  }
+}
+
+.carousel-views {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+
+  button {
+    height: $control;
+    padding: 0 12px;
+    border: 0;
+    border-radius: $radius;
+    background: none;
+    color: var(--muted);
+    font: 500 15px/1.2 $spring-font-family;
+    cursor: pointer;
+    @include focus-ring;
+
+    &:hover {
+      color: var(--ink);
+    }
+
+    &[aria-current='true'] {
+      background: var(--tint);
+      color: var(--ink);
+    }
+  }
+}
+
+.carousel-arrows {
+  display: flex;
+
+  .icon-button:hover {
+    color: var(--ink);
+  }
+
+  .icon-button:disabled {
+    background: none;
+    color: var(--line);
+    cursor: default;
+  }
+
+  // There you swipe.
+  @media (max-width: $phone) {
+    display: none;
+  }
+}
+
+.carousel-track {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+// The next one looks around the corner.
+.page-card {
+  flex: 0 0 calc(100% - 72px);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  scroll-snap-align: start;
+
+  p {
+    margin: 0;
+    padding: 0 16px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+    background: var(--tint);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 36px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    b {
+      color: var(--ink);
+      font-weight: 500;
+    }
+  }
+}
+
+.page-card-frame {
+  height: calc(var(--height) * var(--scale));
+  background: #fff;
+  pointer-events: none;
+
+  iframe {
+    display: block;
+    width: var(--width);
+    height: var(--height);
+    border: 0;
+    transform: scale(var(--scale));
+    transform-origin: 0 0;
+  }
+}
+
 // MCP. The tools of every entity, and a chat with an assistant that uses them.
 // The landing page shows them as a class on a dark table.
 
@@ -1947,12 +2409,6 @@ body.dark .field-select svg {
   .radio-content {
     gap: 8px;
     padding: 0 8px;
-  }
-
-  // Several can be on, so the ones that are off step back.
-  input:not(:checked) + .radio-content {
-    color: var(--muted);
-    font-weight: 400;
   }
 }
 
@@ -2623,8 +3079,13 @@ button.mcp-entity:enabled {
     scroll-margin: 185px 0 90px;
 
     .domain-row {
-      grid-template-columns: 34px minmax(0, 1fr) 156px $control;
+      grid-template-columns: 34px minmax(0, 1fr) 140px 36px 36px;
       scroll-margin: 185px 0 175px;
+    }
+
+    .domain-field .icon-button,
+    .domain-name .icon-button {
+      width: 36px;
     }
 
     .input,
@@ -2633,6 +3094,32 @@ button.mcp-entity:enabled {
     .domain-more .button,
     .checkbox-label {
       height: $control;
+    }
+
+    // What it is for has a line of its own, below the name.
+    .domain-dto {
+      .domain-row {
+        grid-template-columns: 34px minmax(0, 1fr) 156px $control;
+      }
+
+      .domain-row > .input {
+        grid-column: 2 / 4;
+      }
+
+      .domain-row > select,
+      .dto-use {
+        grid-row: 3;
+        grid-column: 2 / 4;
+        height: $control;
+      }
+
+      .dto-use {
+        height: 32px;
+      }
+
+      .dto-fields {
+        padding: 10px 13px;
+      }
     }
   }
 

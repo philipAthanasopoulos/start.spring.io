@@ -28,6 +28,18 @@ describe('writeClasses', () => {
     ])
   })
 
+  it('should show how the numbers of ids are made', () => {
+    const id = { fieldName: 'id', classType: 'java.lang.Long' }
+    const domainClassDescriptions = [{ ...entity, fields: [id] }]
+    const options = { idStrategy: 'IDENTITY', domainClassDescriptions }
+    expect(write(options)).toEqual([
+      ['Author.java', ['«GenerationType.IDENTITY»']],
+    ])
+    expect(write({ ...options, idStrategy: 'AUTO' })).toEqual([])
+    // Hibernate makes the others itself.
+    expect(write({ idStrategy: 'IDENTITY' })).toEqual([])
+  })
+
   it('should have the transactions in the class that saves', () => {
     const options = { isTransactional: true, architecture: 'MVC' }
     expect(write(options)).toEqual([
@@ -48,6 +60,49 @@ describe('writeClasses', () => {
       isTransactional: true,
     })
     expect(code).toContain('Author author,\n    UUID id)')
+  })
+
+  it('should have the DTOs in the controller', () => {
+    const writeUpdate = architecture =>
+      writeClasses({
+        architecture,
+        domainClassDescriptions: [
+          { ...entity, dtos: [{ use: 'RETURNED' }, { use: 'RECEIVED' }] },
+        ],
+        isTransactional: true,
+      })[0].code
+    expect(writeUpdate('MVC')).toContain(
+      'AuthorResponse updateAuthor(\n    @RequestBody AuthorRequest dto,'
+    )
+    expect(writeUpdate('LAYERED')).toContain(
+      'Author updateAuthor(\n    Author author,'
+    )
+  })
+
+  it('should show the documents next to the tables', () => {
+    const page = {
+      className: 'Page',
+      database: 'MONGODB',
+      fields: [{ fieldName: 'id', classType: 'java.lang.String' }],
+    }
+    const options = {
+      domainClassDescriptions: [page, entity],
+      locking: 'OPTIMISTIC',
+    }
+    const documents = [
+      ['Page.java', ['«@Document»', '«@Version»']],
+      ['PageRepository.java', ['«MongoRepository»']],
+    ]
+    expect(write({ ...options, dependencies: ['h2', 'data-mongodb'] })).toEqual(
+      [['Author.java', ['«@Version»']], ...documents]
+    )
+    // Without another database it has them all.
+    expect(write({ ...options, dependencies: ['data-mongodb'] })).toEqual(
+      documents
+    )
+    expect(write({ ...options, dependencies: ['h2'] })).toEqual([
+      ['Page.java', ['«@Version»']],
+    ])
   })
 
   it('should have nothing without entities', () => {

@@ -1,4 +1,11 @@
-import { toEntities, toGraphQl, toLinkCode, toNames, toSql } from '../example'
+import {
+  toCollections,
+  toEntities,
+  toGraphQl,
+  toLinkCode,
+  toNames,
+  toSql,
+} from '../example'
 
 const options = {
   relation: 'ONE_TO_MANY',
@@ -60,6 +67,19 @@ describe('toEntities', () => {
     })
   })
 
+  it('should give every class a DTO when they are chosen', () => {
+    const { domainClassDescriptions } = toEntities({
+      ...options,
+      cls: 'Author',
+      hasDtos: true,
+    })
+    expect(domainClassDescriptions.map(({ dtos }) => dtos)).toEqual([
+      [{ use: 'BOTH' }],
+      [{ use: 'BOTH' }],
+      [{ use: 'BOTH' }],
+    ])
+  })
+
   it('should not make the same class twice', () => {
     expect(read('Book')).toEqual([
       ['Book', 'Publisher'],
@@ -116,6 +136,32 @@ create table books (
   email varchar2(255 char),
   book_id number(19,0)
 );`)
+  })
+})
+
+// Checked against the documents that generated projects save. Spring Data adds a
+// `_class` to them.
+describe('toCollections', () => {
+  const write = relation =>
+    toCollections(
+      toEntities({ ...options, relation, cls: 'Author', third: false }),
+      true
+    ).replace(/[«»]/g, '')
+
+  it('should write the collections of the generated project', () => {
+    expect(write('ONE_TO_MANY')).toBe(`authors: {
+  _id: long,
+  name: string,
+  email: string,
+  version: long
+}
+books: {
+  _id: long,
+  title: string,
+  version: long,
+  author: long
+}`)
+    expect(write('MANY_TO_MANY')).toContain('  version: long,\n  books: long[]')
   })
 })
 
@@ -196,4 +242,45 @@ describe('toLinkCode', () => {
       '@ManyToOne\n@JoinColumn(name = "order_item_id")\nprivate OrderItem orderItem;',
     ])
   })
+
+  it.each([
+    [
+      'ONE_TO_ONE',
+      '@Indexed(unique = true, sparse = true)\n@DocumentReference\nprivate Book book;',
+      `@ReadOnlyProperty\n@DocumentReference(lookup = "{ 'book' : ?#{#self._id} }", lazy = true)\n@JsonIgnore\nprivate Author author;`,
+    ],
+    [
+      'ONE_TO_MANY',
+      `@ReadOnlyProperty\n@DocumentReference(lookup = "{ 'author' : ?#{#self._id} }", lazy = true)\n@JsonIgnore\nprivate List<Book> books;`,
+      '@DocumentReference\nprivate Author author;',
+    ],
+    [
+      'MANY_TO_ONE',
+      '@DocumentReference\nprivate Book book;',
+      `@ReadOnlyProperty\n@DocumentReference(lookup = "{ 'book' : ?#{#self._id} }", lazy = true)\n@JsonIgnore\nprivate List<Author> authors;`,
+    ],
+    [
+      'MANY_TO_MANY',
+      '@DocumentReference\nprivate List<Book> books;',
+      `@ReadOnlyProperty\n@DocumentReference(lookup = "{ 'books' : ?#{#self._id} }", lazy = true)\n@JsonIgnore\nprivate List<Author> authors;`,
+    ],
+  ])(
+    'should write %s for MongoDB too, in shorter lines',
+    (relation, ...code) => {
+      expect(
+        toLinkCode(
+          toNames('Author'),
+          relation,
+          toNames('Book'),
+          true,
+          true
+        ).map(end =>
+          end
+            .replace(/[«»]/g, '')
+            .replace(/\(\n +/g, '(')
+            .replace(/\n +/g, ' ')
+        )
+      ).toEqual(code)
+    }
+  )
 })

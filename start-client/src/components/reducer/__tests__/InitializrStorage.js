@@ -34,8 +34,11 @@ describe('What is saved in the browser', () => {
     const payload = {
       transactional: true,
       locking: 'OPTIMISTIC',
+      idStrategy: 'IDENTITY',
       cloud: 'AWS',
       databaseVersion: '17',
+      mongodbVersion: '8.0',
+      webServer: 'JETTY',
       architecture: 'MVC',
       packageStructure: 'BY_ENTITY',
     }
@@ -43,6 +46,47 @@ describe('What is saved in the browser', () => {
     expect(complete()).toMatchObject({ ...payload, dependencies: [id] })
     reducer(added, { type: 'REMOVE_DEPENDENCY', payload: { id } })
     expect(complete().dependencies).toEqual([])
+  })
+
+  it('should keep MongoDB, alone or next to another database', () => {
+    const payload = { id: 'data-mongodb' }
+    const added = reducer(state, { type: 'ADD_DEPENDENCY', payload })
+    expect(complete()).toMatchObject({
+      dependencies: ['data-mongodb'],
+      webServer: 'TOMCAT',
+    })
+    const both = reducer(added, {
+      type: 'SELECT_DATABASE',
+      payload: { database: 'mysql' },
+    })
+    expect(complete().dependencies).toEqual([
+      'mysql',
+      'data-jpa',
+      'data-mongodb',
+    ])
+    reducer(both, { type: 'REMOVE_DEPENDENCY', payload })
+    expect(complete().dependencies).toEqual(['mysql', 'data-jpa'])
+  })
+
+  it('should put a new entity in MongoDB, if all the others are there', () => {
+    const add = (database, dependencies) => {
+      const values = {
+        dependencies,
+        domainClassDescriptions: [{ className: 'Book', fields: [], database }],
+      }
+      const added = reducer({ values }, { type: 'ADD_DOMAIN_CLASS' }).values
+      return added.domainClassDescriptions[1].database
+    }
+    expect(add('MONGODB', ['mysql', 'data-mongodb'])).toBe('MONGODB')
+    expect(add(undefined, ['mysql', 'data-mongodb'])).toBeUndefined()
+    expect(add('MONGODB', ['mysql'])).toBeUndefined()
+  })
+
+  it('should add a dependency only once', () => {
+    const payload = { id: 'data-jpa' }
+    const added = reducer(state, { type: 'ADD_DEPENDENCY', payload })
+    const again = reducer(added, { type: 'ADD_DEPENDENCY', payload })
+    expect(again.values.dependencies).toEqual(['data-jpa'])
   })
 
   it('should keep one cache, as long as there is a database', () => {
@@ -80,6 +124,61 @@ describe('What is saved in the browser', () => {
     expect(read(add(setTools(two, 1, [])))[2]).toBe(undefined)
   })
 
+  it('should import entities, with what all the others had', () => {
+    const payload = {
+      domainClassDescriptions: [
+        { className: 'Film', fields: [] },
+        { className: 'Actor', fields: [] },
+      ],
+      associationDescriptions: [
+        {
+          firstClassName: 'Actor',
+          assotiationType: 'MANY_TO_MANY',
+          secondClassName: 'Film',
+        },
+      ],
+    }
+    const load = old =>
+      reducer(
+        { ...state, values: { ...state.values, useLombok: true, ...old } },
+        { type: 'IMPORT_ENTITIES', payload }
+      ).values
+    const first = load({ domainClassDescriptions: [] })
+    expect(first.dependencies).toEqual(['web'])
+    expect(first.domainClassDescriptions).toMatchObject([
+      { className: 'Film', generateRestController: true, useLombok: true },
+      { className: 'Actor', generateRestController: true, useLombok: true },
+    ])
+    expect(JSON.parse(saved.get('domainClassDescriptions'))).toEqual(
+      first.domainClassDescriptions
+    )
+    expect(JSON.parse(saved.get('associationDescriptions'))).toEqual(
+      payload.associationDescriptions
+    )
+    const next = load({
+      domainClassDescriptions: [
+        {
+          className: 'Book',
+          fields: [],
+          generateFrontendController: true,
+          mcpOperations: ['GET_ALL'],
+        },
+      ],
+      associationDescriptions: [],
+    })
+    expect(next.associationDescriptions).toEqual(
+      payload.associationDescriptions
+    )
+    expect(next.domainClassDescriptions).toHaveLength(2)
+    next.domainClassDescriptions.forEach(entity =>
+      expect(entity).toMatchObject({
+        generateRestController: false,
+        generateFrontendController: true,
+        mcpOperations: ['GET_ALL'],
+      })
+    )
+  })
+
   it('should set the controllers for all entities, or for each one', () => {
     const [rest, web, graphQl] = controllers
     const go = (from, type, payload) => reducer(from, { type, payload })
@@ -115,6 +214,63 @@ describe('What is saved in the browser', () => {
     expect(read(same.values)).toEqual(['REST,GraphQL', 'REST,GraphQL'])
     expect(same.values.dependencies).toEqual(['web', 'thymeleaf'])
     expect(complete().controllersPerEntity).toBe(false)
+  })
+
+  it('should give all entities pages, or none', () => {
+    const go = (from, type, payload) => reducer(from, { type, payload })
+    const choose = (from, frontend) => go(from, 'SET_FRONTEND', { frontend })
+    const read = ({ values }) => [
+      values.domainClassDescriptions
+        .map(entity => (entity.generateFrontendController ? 'yes' : 'no'))
+        .join(),
+      values.dependencies.join(),
+    ]
+    // Chosen first, so new entities get them.
+    const start = {
+      ...state,
+      values: {
+        ...state.values,
+        domainClassDescriptions: [],
+        dependencies: [],
+      },
+    }
+    const react = choose(start, 'REACT')
+    const two = go(go(react, 'ADD_DOMAIN_CLASS'), 'ADD_DOMAIN_CLASS')
+    expect(read(two)).toEqual(['yes,yes', ''])
+    expect(complete().frontend).toBe('REACT')
+    expect(read(choose(two, 'THYMELEAF'))).toEqual(['yes,yes', 'thymeleaf'])
+    expect(read(choose(choose(two, 'THYMELEAF'), 'VUE'))).toEqual([
+      'yes,yes',
+      '',
+    ])
+    expect(read(choose(two, 'NONE'))).toEqual(['no,no', ''])
+    expect(read(choose(choose(two, 'NONE'), 'THYMELEAF'))).toEqual([
+      'yes,yes',
+      'thymeleaf',
+    ])
+    // Who has them stays the same.
+    const web = controllers.find(({ text }) => text === 'Web')
+    const payload = { controller: web, value: false, index: 0 }
+    const one = go(two, 'SET_CONTROLLER', payload)
+    expect(read(choose(one, 'THYMELEAF'))).toEqual(['no,yes', 'thymeleaf'])
+  })
+
+  it('should keep the look of the pages', () => {
+    const payload = {
+      cssLibrary: 'BOOTSTRAP',
+      palette: ['#111111', '#222222', '#333333'],
+      logo: 'data:image/png;base64,AA',
+    }
+    expect(complete()).toMatchObject({
+      frontend: 'NONE',
+      cssLibrary: 'TAILWIND',
+      palette: [],
+      logo: '',
+    })
+    reducer(state, { type: 'UPDATE', payload })
+    expect(complete()).toMatchObject(payload)
+    reducer(state, { type: 'UPDATE', payload: { logo: '' } })
+    expect(complete().logo).toBe('')
   })
 
   it('should keep the differences of entities that were saved before', () => {
